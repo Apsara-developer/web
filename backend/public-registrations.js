@@ -219,6 +219,84 @@ const SEED_EXTRA_EVENTS = [
             "VIP Lounge Pass",
             "Creator Community Pass"
         ]
+    },
+    {
+        id: "evt-bharadwaj-autograph-2027",
+        slug: "bharadwaj-autograph",
+        name: "Bharadwaj's Autograph",
+        tagline: "An Unforgettable Musical Evening",
+        category: "Music & Culture",
+        bannerImage: "assets/bharadwaj-banner.svg",
+        bannerAlt: "Bharadwaj's Autograph — The Symphony of Light concert banner",
+        description:
+            "Experience an extraordinary evening of live music as Bharadwaj takes the stage for an intimate, unforgettable musical journey. Bharadwaj's Autograph is a celebration of melody, rhythm, and artistry — a night where every note tells a story.",
+        date: "Saturday, January 16, 2027",
+        time: "5:30 PM – 12:00 AM IST",
+        doorsOpen: "Gates open at 5:00 PM",
+        venue: "Vel's Vidhyalaya CBSE School",
+        city: "Tenkasi, Tamil Nadu",
+        address: "Vel's Vidhyalaya CBSE School, Tenkasi, Tamil Nadu",
+        capacity: 500,
+        organizer: "Aram Events",
+        contactEmail: "events@aramevents.local",
+        featured: true,
+        status: "Published",
+        createdAt: "2026-11-27T12:00:00.000Z",
+        highlights: [
+            {
+                label: "Live Concert",
+                title: "Bharadwaj Live",
+                detail: "An intimate musical evening spanning melody, rhythm, and artistry."
+            },
+            {
+                label: "Doors Open",
+                title: "5:00 PM – Gates Open",
+                detail: "Concert begins at 5:30 PM and continues until midnight."
+            },
+            {
+                label: "Venue",
+                title: "Vel's Vidhyalaya School",
+                detail: "An open-air setting in Tenkasi, Tamil Nadu under a canopy of stars."
+            }
+        ],
+        schedule: [
+            { time: "5:00 PM", title: "Gates Open", description: "Venue entry and guest welcome." },
+            { time: "5:30 PM", title: "Concert Begins", description: "The musical evening commences." },
+            { time: "12:00 AM", title: "Concert Ends", description: "Grand finale and curtain call." }
+        ],
+        passTypes: ["General Admission", "VIP Pass", "Early Bird Pass"]
+    },
+    {
+        id: "evt-aec0be79-c0de-442e-bf90-8cf08aa0dbd1",
+        slug: "innovatex-2026",
+        name: "InnovateX 2026",
+        tagline: "Where Innovation Meets the Future",
+        category: "Tech Summit",
+        bannerImage: "assets/event-banner.svg",
+        bannerAlt: "InnovateX 2026 event banner",
+        description:
+            "Join InnovateX 2026, an exciting technology summit bringing together developers, entrepreneurs, students, and industry experts to explore AI, emerging technologies, innovation, and future trends.",
+        date: "Friday, December 11, 2026",
+        time: "10:00 AM – 4:00 PM",
+        doorsOpen: "Check-in opens 30 minutes prior to start time.",
+        venue: "CODISSIA Trade Fair Complex",
+        city: "Coimbatore",
+        address: "CODISSIA Trade Fair Complex, Avinashi Road, Coimbatore, Tamil Nadu, India",
+        capacity: 120,
+        organizer: "Aram Events",
+        contactEmail: "events@aramevents.local",
+        featured: false,
+        status: "Published",
+        createdAt: "2026-11-27T09:29:05.450Z",
+        highlights: [
+            { label: "Event Format", title: "Tech Summit", detail: "Where Innovation Meets the Future" },
+            { label: "Pass Options", title: "2 Ticket Types", detail: "Available options: General Admission, VIP Pass." },
+            { label: "Guest Capacity", title: "120 Total Spots", detail: "Instant online registration with no visitor login required." }
+        ],
+        schedule: [
+            { time: "10:00 AM – 4:00 PM", title: "InnovateX 2026", description: "CODISSIA Trade Fair Complex, Coimbatore — Main event program." }
+        ],
+        passTypes: ["General Admission", "VIP Pass"]
     }
 ];
 
@@ -246,6 +324,13 @@ function ensureEventsSeeded() {
     if (fs.existsSync(EVENTS_FILE)) {
         const existing = readJsonSafe(EVENTS_FILE, []);
         if (Array.isArray(existing) && existing.length > 0) {
+            const existingSlugs = new Set(existing.map(e => e.slug));
+            const missing = SEED_EXTRA_EVENTS.filter(e => !existingSlugs.has(e.slug));
+            if (missing.length > 0) {
+                const merged = [...existing, ...missing];
+                writeJsonAtomic(EVENTS_FILE, merged);
+                return merged;
+            }
             return existing;
         }
     }
