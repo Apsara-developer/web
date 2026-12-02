@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="description" content="Interactive 3D Auditorium Seat Booking — Aram Events."/>
+  <title>3D Auditorium Seat Selection | Aram Events</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+
+  <!-- Three.js r134 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.134.0/examples/js/controls/OrbitControls.js"></script>
+
+  <link rel="stylesheet" href="/css/seat-booking.css"/>
+</head>
+<body>
+
+  <div id="sb-loader" aria-hidden="true">
+    <div class="sb-loader-ring"></div>
+    <div class="sb-loader-text">Entering 3D Auditorium…</div>
+  </div>
+
+  <header class="sb-header">
+    <div class="sb-header-left">
+      <a id="sb-back-link" href="/event?slug=bharadwaj-autograph" class="sb-back-btn">← Back to Event</a>
+      <div class="sb-event-heading">
+        <h1 id="sb-event-name">Bharadwaj's Autograph</h1>
+        <p id="sb-event-meta">Loading auditorium…</p>
+      </div>
+    </div>
+
+    <div class="sb-header-controls">
+      <div class="sb-cam-pills" role="group" aria-label="Camera views">
+        <button type="button" class="sb-cam-btn active" data-view="overview">Overview</button>
+        <button type="button" class="sb-cam-btn" data-view="stage">Stage View</button>
+        <button type="button" class="sb-cam-btn" data-view="vip">VIP Front</button>
+        <button type="button" class="sb-cam-btn" data-view="balcony">Balcony</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="sb-workspace">
+    <section class="sb-viewport" aria-label="Interactive 3D auditorium">
+      <canvas id="sb-canvas"></canvas>
+
+      <div class="sb-hud-top">
+        <div class="sb-legend" aria-label="Seat status legend">
+          <span class="sb-leg-item"><i class="dot available"></i> Available</span>
+          <span class="sb-leg-item"><i class="dot selected"></i> Selected</span>
+          <span class="sb-leg-item"><i class="dot booked"></i> Booked</span>
+          <span class="sb-leg-item"><i class="dot vip"></i> VIP</span>
+          <span class="sb-leg-item"><i class="dot premium"></i> Premium</span>
+        </div>
+        <div class="sb-cat-bar" id="sb-cat-bar" aria-label="Ticket categories"></div>
+      </div>
+
+      <div class="sb-hud-hint">
+        Drag to rotate · Scroll / Pinch to zoom · Tap any green seat to select
+      </div>
+
+      <div id="sb-tooltip" class="sb-tooltip" role="status" aria-hidden="true"></div>
+    </section>
+
+    <aside class="sb-sidebar" aria-label="Booking summary">
+      <div class="sb-panel" id="sb-summary-panel">
+        <div class="sb-panel-head">
+          <span class="sb-badge">Step 1 of 4 · 3D Seat Selection</span>
+          <h2 id="sb-summary-event">Bharadwaj's Autograph</h2>
+        </div>
+
+        <div class="sb-section">
+          <div class="sb-section-label">
+            <span>Selected Seats</span>
+            <span id="sb-seat-count-pill">0 / 8</span>
+          </div>
+          <div id="sb-selected-chips" class="sb-chips">
+            <p class="sb-empty-hint">Click any available (green) seat in the 3D auditorium to select it.</p>
+          </div>
+        </div>
+
+        <div class="sb-section sb-totals">
+          <div class="sb-total-row">
+            <span>Categories</span>
+            <strong id="sb-summary-cats">—</strong>
+          </div>
+          <div class="sb-total-row">
+            <span>Tickets</span>
+            <strong id="sb-summary-qty">0</strong>
+          </div>
+          <div class="sb-total-row sb-grand-total">
+            <span>Total Amount</span>
+            <strong id="sb-summary-total">₹0</strong>
+          </div>
+        </div>
+
+        <div id="sb-error" class="sb-error" role="alert"></div>
+
+        <button type="button" id="sb-continue-btn" class="sb-pay-btn" disabled>
+          Continue to Customer Details →
+        </button>
+        <p class="sb-secure-note">🔒 Seats are held for 15 minutes while you complete UPI payment</p>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/js/seat-booking.js"></script>
+</body>
+</html>

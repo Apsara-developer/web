@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>3D Booking Summary &amp; Details | Aram Events</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <link rel="stylesheet" href="/css/seat-flow.css"/>
+</head>
+<body>
+  <canvas id="bh-stage-canvas" data-mode="details" aria-hidden="true"></canvas>
+  <div class="sf-vignette" aria-hidden="true"></div>
+
+  <nav class="sf-nav">
+    <a href="/" class="sf-brand"><span class="sf-brand-dot">♪</span> Aram Events</a>
+    <a href="/seat-booking?slug=bharadwaj-autograph" class="sf-link">← Change 3D Seats</a>
+  </nav>
+
+  <div class="sf-stepper" aria-label="Booking progress">
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>3D Seats</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item active"><div class="sf-step-dot">2</div><span>Details</span></div>
+    <div class="sf-step-line"></div>
+    <div class="sf-step-item"><div class="sf-step-dot">3</div><span>UPI Pay</span></div>
+    <div class="sf-step-line"></div>
+    <div class="sf-step-item"><div class="sf-step-dot">4</div><span>Ticket</span></div>
+  </div>
+
+  <main class="sf-wrap">
+    <div class="sf-card">
+      <span class="sf-pill">Step 2 of 4 · 3D Booking Summary</span>
+      <h1 class="sf-title">Attendee Information</h1>
+      <p class="sf-sub">Your 3D seats are held. Enter your details to generate your dynamic UPI payment QR.</p>
+
+      <div id="sd-err" class="sf-err" role="alert"></div>
+
+      <div class="sf-grid">
+        <form id="sd-form" novalidate>
+          <div class="sf-field">
+            <label for="sd-name">Full Name *</label>
+            <input id="sd-name" type="text" placeholder="Your full name" autocomplete="name" required/>
+          </div>
+          <div class="sf-field">
+            <label for="sd-email">Email Address *</label>
+            <input id="sd-email" type="email" placeholder="you@example.com" autocomplete="email" required/>
+          </div>
+          <div class="sf-field">
+            <label for="sd-phone">Phone Number *</label>
+            <input id="sd-phone" type="tel" placeholder="+91 98765 43210" autocomplete="tel" required/>
+          </div>
+          <button type="submit" id="sd-submit" class="sf-btn" style="width:100%;">
+            Proceed to 3D UPI Payment →
+          </button>
+        </form>
+
+        <div class="sf-summary-box sf-tilt-card">
+          <h3 style="margin-bottom:.75rem;">Selected Seat Summary</h3>
+          <div class="sf-row"><span>Event</span><strong id="sd-event">Loading…</strong></div>
+          <div class="sf-row"><span>Date</span><strong id="sd-date">—</strong></div>
+          <div class="sf-row"><span>Selected Seats</span><strong id="sd-seats" style="color:#67e8f9;">—</strong></div>
+          <div class="sf-row"><span>Categories</span><strong id="sd-cats">—</strong></div>
+          <div class="sf-row"><span>Tickets</span><strong id="sd-qty">0</strong></div>
+          <div class="sf-row"><span>Hold Expires</span><strong id="sd-exp">—</strong></div>
+          <div class="sf-row" style="font-size:1.12rem; margin-top:.4rem;">
+            <span>Total Amount</span>
+            <strong id="sd-total" style="color:#67e8f9;">₹0</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/concert-3d-bg.js"></script>
+  <script>
+    'use strict';
+    (async function () {
+      const reservationId = new URLSearchParams(window.location.search).get('reservationId') || '';
+      const errEl = document.getElementById('sd-err');
+      const showErr = msg => { errEl.textContent = msg; errEl.classList.add('show'); };
+
+      if (!reservationId) {
+        showErr('Missing seat reservation. Please select your seats in the 3D auditorium first.');
+        document.getElementById('sd-submit').disabled = true;
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/seat-booking/reservation/${encodeURIComponent(reservationId)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Reservation expired.');
+
+        const r = data.reservation;
+        const ev = data.event || {};
+        document.getElementById('sd-event').textContent = r.eventName;
+        document.getElementById('sd-date').textContent = ev.date || '—';
+        document.getElementById('sd-seats').textContent = r.seatIds.join(', ');
+        document.getElementById('sd-cats').textContent = [...new Set(r.seatDetails.map(s => s.category))].join(', ');
+        document.getElementById('sd-qty').textContent = String(r.seatIds.length);
+        document.getElementById('sd-total').textContent = `₹${Number(r.totalAmount).toLocaleString('en-IN')}`;
+        document.getElementById('sd-exp').textContent = new Date(r.expiresAt).toLocaleTimeString();
+      } catch (e) {
+        showErr(e.message);
+        document.getElementById('sd-submit').disabled = true;
+      }
+
+      document.getElementById('sd-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        errEl.classList.remove('show');
+        const btn = document.getElementById('sd-submit');
+        btn.disabled = true;
+        btn.textContent = 'Creating booking…';
+
+        try {
+          const res = await fetch('/api/seat-booking/create-booking', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              reservationId,
+              fullName: document.getElementById('sd-name').value.trim(),
+              email: document.getElementById('sd-email').value.trim(),
+              phone: document.getElementById('sd-phone').value.trim()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Unable to create booking.');
+          window.location.href = `/seat-payment?bookingId=${encodeURIComponent(data.booking.bookingId)}`;
+        } catch (err) {
+          showErr(err.message);
+          btn.disabled = false;
+          btn.textContent = 'Proceed to 3D UPI Payment →';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

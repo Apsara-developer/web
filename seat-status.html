@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>3D Payment Verification Status | Aram Events</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <link rel="stylesheet" href="/css/seat-flow.css"/>
+</head>
+<body>
+  <canvas id="bh-stage-canvas" data-mode="pending" aria-hidden="true"></canvas>
+  <div class="sf-vignette" aria-hidden="true"></div>
+
+  <nav class="sf-nav">
+    <a href="/" class="sf-brand"><span class="sf-brand-dot">♪</span> Aram Events</a>
+    <a href="/seat-booking?slug=bharadwaj-autograph" class="sf-link">← 3D Auditorium</a>
+  </nav>
+
+  <div class="sf-stepper" aria-label="Booking progress">
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>3D Seats</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>Details</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>UPI Pay</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item active" id="ss-step4"><div class="sf-step-dot">4</div><span>Verification</span></div>
+  </div>
+
+  <main class="sf-wrap">
+    <div class="sf-card">
+      <div class="sf-radar-wrap">
+        <div id="ss-radar" class="sf-radar">
+          <span id="ss-radar-icon" class="sf-radar-icon">⏳</span>
+        </div>
+        <span id="ss-pill" class="sf-pill pending">Checking Status…</span>
+        <h1 class="sf-title" id="ss-title">Payment Under Review</h1>
+        <p class="sf-sub" id="ss-sub" style="margin-bottom:0;">Loading your booking status…</p>
+      </div>
+
+      <div id="ss-err" class="sf-err" role="alert"></div>
+
+      <div class="sf-summary-box sf-tilt-card" style="margin-bottom:1.35rem;">
+        <div class="sf-row"><span>Booking ID</span><strong id="ss-id">—</strong></div>
+        <div class="sf-row"><span>Event</span><strong id="ss-event">—</strong></div>
+        <div class="sf-row"><span>Selected Seats</span><strong id="ss-seats" style="color:#67e8f9;">—</strong></div>
+        <div class="sf-row"><span>Amount</span><strong id="ss-amount">—</strong></div>
+        <div class="sf-row"><span>Submitted UTR</span><strong id="ss-utr">—</strong></div>
+        <div class="sf-row"><span>Payment Status</span><strong id="ss-pstatus">—</strong></div>
+        <div class="sf-row"><span>Booking Status</span><strong id="ss-bstatus">—</strong></div>
+      </div>
+
+      <div id="ss-actions" style="display:flex; gap:.85rem; flex-wrap:wrap; justify-content:center;">
+        <button type="button" id="ss-refresh" class="sf-btn sf-btn-outline">↻ Refresh Status</button>
+        <a id="ss-ticket-btn" href="#" class="sf-btn sf-btn-success" style="display:none;">🎟 Open 3D Confirmed Ticket →</a>
+        <a id="ss-retry-btn" href="/seat-booking?slug=bharadwaj-autograph" class="sf-btn sf-btn-danger" style="display:none;">↻ Retry &amp; Select Seats in 3D Auditorium →</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/concert-3d-bg.js"></script>
+  <script>
+    'use strict';
+    (function () {
+      const bookingId = new URLSearchParams(window.location.search).get('bookingId') || '';
+      const errEl = document.getElementById('ss-err');
+
+      async function loadStatus() {
+        if (!bookingId) {
+          errEl.textContent = 'Missing bookingId.';
+          errEl.classList.add('show');
+          return;
+        }
+        try {
+          const res = await fetch(`/api/seat-booking/status/${encodeURIComponent(bookingId)}`);
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Booking not found.');
+          const b = data.booking;
+
+          document.getElementById('ss-id').textContent = b.bookingId;
+          document.getElementById('ss-event').textContent = b.eventName;
+          document.getElementById('ss-seats').textContent = b.seatIds.join(', ');
+          document.getElementById('ss-amount').textContent = `₹${Number(b.totalAmount).toLocaleString('en-IN')}`;
+          document.getElementById('ss-utr').textContent = b.utr || '—';
+          document.getElementById('ss-pstatus').textContent = b.paymentStatus;
+          document.getElementById('ss-bstatus').textContent = b.bookingStatus;
+
+          const pill = document.getElementById('ss-pill');
+          const title = document.getElementById('ss-title');
+          const sub = document.getElementById('ss-sub');
+          const radar = document.getElementById('ss-radar');
+          const radarIcon = document.getElementById('ss-radar-icon');
+          const ticketBtn = document.getElementById('ss-ticket-btn');
+          const retryBtn = document.getElementById('ss-retry-btn');
+
+          pill.className = 'sf-pill';
+          radar.className = 'sf-radar';
+          ticketBtn.style.display = 'none';
+          retryBtn.style.display = 'none';
+
+          if (b.bookingStatus === 'CONFIRMED' && b.paymentStatus === 'VERIFIED') {
+            window.setConcert3DMode && window.setConcert3DMode('success');
+            pill.classList.add('verified');
+            radar.classList.add('verified');
+            radarIcon.textContent = '🎉';
+            pill.textContent = 'PAYMENT VERIFIED · CONFIRMED';
+            title.textContent = 'Your Booking is Confirmed!';
+            sub.textContent = 'Administrator verified your UPI payment. Your 3D digital ticket & PDF pass are ready.';
+            ticketBtn.href = `/seat-confirmation?bookingId=${encodeURIComponent(b.bookingId)}`;
+            ticketBtn.style.display = 'inline-flex';
+          } else if (b.bookingStatus === 'REJECTED') {
+            window.setConcert3DMode && window.setConcert3DMode('rejected');
+            pill.classList.add('rejected');
+            radar.classList.add('rejected');
+            radarIcon.textContent = '✕';
+            pill.textContent = 'PAYMENT VERIFICATION FAILED';
+            title.textContent = 'Payment Could Not Be Verified';
+            sub.textContent = `Reason: ${b.rejectionReason || 'Payment was not received in the bank account.'} Your held seats have been released.`;
+            retryBtn.href = `/seat-booking?slug=${encodeURIComponent(b.eventSlug || 'bharadwaj-autograph')}`;
+            retryBtn.style.display = 'inline-flex';
+          } else {
+            window.setConcert3DMode && window.setConcert3DMode('pending');
+            pill.classList.add('pending');
+            radarIcon.textContent = '⏳';
+            pill.textContent = 'AWAITING ADMIN VERIFICATION';
+            title.textContent = 'Payment Under Review';
+            sub.textContent = 'Our administrator has been notified and is verifying your UTR. Refreshing does not lose your booking status.';
+          }
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.classList.add('show');
+        }
+      }
+
+      loadStatus();
+      document.getElementById('ss-refresh').addEventListener('click', loadStatus);
+      setInterval(loadStatus, 8000);
+    })();
+  </script>
+</body>
+</html>

@@ -221,6 +221,15 @@
       }
 
       // CTA & Footer
+      const seatBtn = $('#e3d-seat-booking-btn');
+      if (seatBtn) {
+        if (ev.slug === 'bharadwaj-autograph') {
+          seatBtn.href = `/seat-booking?slug=${encodeURIComponent(ev.slug)}`;
+          seatBtn.style.display = 'inline-flex';
+        } else {
+          seatBtn.style.display = 'none';
+        }
+      }
       if ($('#e3d-cta-name')) $('#e3d-cta-name').textContent = ev.name;
       if ($('#e3d-cta-sub')) $('#e3d-cta-sub').textContent = `${ev.date || ''} · ${[ev.venue, ev.city].filter(Boolean).join(', ')}`;
       if ($('#e3d-footer-brand')) $('#e3d-footer-brand').textContent = ev.name;

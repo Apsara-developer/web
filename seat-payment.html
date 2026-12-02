@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>3D UPI QR Payment | Aram Events</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <link rel="stylesheet" href="/css/seat-flow.css"/>
+</head>
+<body>
+  <canvas id="bh-stage-canvas" data-mode="payment" aria-hidden="true"></canvas>
+  <div class="sf-vignette" aria-hidden="true"></div>
+
+  <nav class="sf-nav">
+    <a href="/" class="sf-brand"><span class="sf-brand-dot">♪</span> Aram Events</a>
+    <a href="/seat-booking?slug=bharadwaj-autograph" class="sf-link">← 3D Auditorium</a>
+  </nav>
+
+  <div class="sf-stepper" aria-label="Booking progress">
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>3D Seats</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>Details</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item active"><div class="sf-step-dot">3</div><span>UPI Pay</span></div>
+    <div class="sf-step-line"></div>
+    <div class="sf-step-item"><div class="sf-step-dot">4</div><span>Ticket</span></div>
+  </div>
+
+  <main class="sf-wrap">
+    <div class="sf-card">
+      <span class="sf-pill">Step 3 of 4 · Dynamic UPI Payment</span>
+      <h1 class="sf-title">Scan &amp; Pay via UPI</h1>
+      <p class="sf-sub">Pay the exact booking amount using any UPI app, then submit your UPI Transaction ID / UTR below.</p>
+
+      <div id="sp-err" class="sf-err" role="alert"></div>
+
+      <div class="sf-grid">
+        <div class="sf-summary-box sf-tilt-card" style="text-align:center;">
+          <div style="font-size:.76rem; color:#c4b5fd; text-transform:uppercase; letter-spacing:1.4px; font-weight:700;">Dynamic Booking QR</div>
+          <div class="sf-qr-frame" id="sp-qr-box">
+            <img id="sp-qr-img" src="" alt="Dynamic UPI Payment QR Code" style="display:none;"/>
+            <div id="sp-qr-loading" style="color:#334155; padding:4rem 1.5rem; font-weight:700;">Generating QR…</div>
+          </div>
+
+          <div style="margin:.6rem 0; font-size:.9rem;">
+            UPI ID: <strong id="sp-upi-id" style="color:#67e8f9;">—</strong>
+            <button type="button" id="sp-copy-btn" class="sf-btn sf-btn-outline" style="padding:.35rem .7rem; font-size:.76rem; margin-left:.4rem;">Copy UPI ID</button>
+          </div>
+
+          <a id="sp-upi-link" href="#" class="sf-btn" style="width:100%; margin-top:.65rem;">
+            Pay Using UPI App →
+          </a>
+
+          <div class="sf-upi-apps" style="text-align:left;">
+            <div class="sf-upi-app"><strong>Google Pay</strong>Scan QR → Pay exact amount → Copy UPI Transaction ID.</div>
+            <div class="sf-upi-app"><strong>PhonePe</strong>Scan &amp; Pay → View History → Copy 12-digit UTR.</div>
+            <div class="sf-upi-app"><strong>Paytm</strong>Complete payment → Copy UPI Ref No. from receipt.</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="sf-summary-box sf-tilt-card" style="margin-bottom:1.25rem;">
+            <h3 style="margin-bottom:.65rem;">Booking Reference</h3>
+            <div class="sf-row"><span>Booking ID</span><strong id="sp-bk-id">—</strong></div>
+            <div class="sf-row"><span>Event</span><strong id="sp-event">—</strong></div>
+            <div class="sf-row"><span>Seats</span><strong id="sp-seats" style="color:#67e8f9;">—</strong></div>
+            <div class="sf-row"><span>Guest</span><strong id="sp-guest">—</strong></div>
+            <div class="sf-row" style="font-size:1.15rem;">
+              <span>Exact Amount</span>
+              <strong id="sp-amount" style="color:#67e8f9;">₹0</strong>
+            </div>
+          </div>
+
+          <form id="sp-utr-form" class="sf-summary-box" novalidate>
+            <h3 style="margin-bottom:.5rem;">Submit Payment Reference</h3>
+            <p style="font-size:.82rem; color:var(--muted); margin-bottom:.9rem;">
+              After completing payment, enter your UPI Transaction ID / UTR. Your booking will be confirmed once the administrator verifies the payment.
+            </p>
+            <div class="sf-field">
+              <label for="sp-utr">UPI Transaction ID / UTR Number *</label>
+              <input id="sp-utr" type="text" placeholder="e.g., 433712345678" minlength="8" maxlength="30" required/>
+            </div>
+            <button type="submit" id="sp-utr-btn" class="sf-btn sf-btn-success" style="width:100%;">
+              I Have Completed Payment →
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/concert-3d-bg.js"></script>
+  <script>
+    'use strict';
+    (async function () {
+      const bookingId = new URLSearchParams(window.location.search).get('bookingId') || '';
+      const errEl = document.getElementById('sp-err');
+      const showErr = msg => { errEl.textContent = msg; errEl.classList.add('show'); };
+
+      if (!bookingId) {
+        showErr('Missing bookingId. Please start from the 3D auditorium.');
+        return;
+      }
+
+      let currentUpiId = '';
+      try {
+        const res = await fetch(`/api/seat-booking/payment-info/${encodeURIComponent(bookingId)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Unable to load payment details.');
+
+        const b = data.booking;
+        currentUpiId = data.upiId;
+        document.getElementById('sp-bk-id').textContent = b.bookingId;
+        document.getElementById('sp-event').textContent = b.eventName;
+        document.getElementById('sp-seats').textContent = b.seatIds.join(', ');
+        document.getElementById('sp-guest').textContent = b.fullName;
+        document.getElementById('sp-amount').textContent = `₹${Number(b.totalAmount).toLocaleString('en-IN')}`;
+        document.getElementById('sp-upi-id').textContent = data.upiId;
+        document.getElementById('sp-upi-link').href = data.upiUri;
+
+        const qrImg = document.getElementById('sp-qr-img');
+        qrImg.src = data.qrDataUrl;
+        qrImg.style.display = 'block';
+        document.getElementById('sp-qr-loading').style.display = 'none';
+
+        if (b.bookingStatus === 'PENDING_APPROVAL' || b.bookingStatus === 'CONFIRMED' || b.bookingStatus === 'REJECTED') {
+          window.location.href = `/seat-status?bookingId=${encodeURIComponent(b.bookingId)}`;
+        }
+      } catch (err) {
+        document.getElementById('sp-qr-loading').textContent = 'UPI QR Unavailable';
+        showErr(err.message);
+      }
+
+      document.getElementById('sp-copy-btn').addEventListener('click', () => {
+        if (!currentUpiId) return;
+        navigator.clipboard?.writeText(currentUpiId);
+        document.getElementById('sp-copy-btn').textContent = 'Copied!';
+        setTimeout(() => { document.getElementById('sp-copy-btn').textContent = 'Copy UPI ID'; }, 1800);
+      });
+
+      document.getElementById('sp-utr-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        errEl.classList.remove('show');
+        const utr = document.getElementById('sp-utr').value.trim();
+        const btn = document.getElementById('sp-utr-btn');
+        btn.disabled = true;
+        btn.textContent = 'Submitting UTR…';
+
+        try {
+          const res = await fetch('/api/seat-booking/submit-utr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bookingId, utr })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Unable to submit UTR.');
+          window.location.href = `/seat-status?bookingId=${encodeURIComponent(bookingId)}`;
+        } catch (err) {
+          showErr(err.message);
+          btn.disabled = false;
+          btn.textContent = 'I Have Completed Payment →';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

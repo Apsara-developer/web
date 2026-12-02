@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>3D Booking Confirmed &amp; Digital Ticket | Aram Events</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <link rel="stylesheet" href="/css/seat-flow.css"/>
+</head>
+<body>
+  <canvas id="bh-stage-canvas" data-mode="success" aria-hidden="true"></canvas>
+  <div class="sf-vignette" aria-hidden="true"></div>
+
+  <nav class="sf-nav">
+    <a href="/" class="sf-brand"><span class="sf-brand-dot">♪</span> Aram Events</a>
+    <a href="/event?slug=bharadwaj-autograph" class="sf-link">← Back to Event</a>
+  </nav>
+
+  <div class="sf-stepper" aria-label="Booking progress">
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>3D Seats</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>Details</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>UPI Pay</span></div>
+    <div class="sf-step-line done"></div>
+    <div class="sf-step-item done"><div class="sf-step-dot">✓</div><span>Ticket</span></div>
+  </div>
+
+  <main class="sf-wrap">
+    <div class="sf-card">
+      <span class="sf-pill verified" id="sc-pill">✓ Payment Verified · Booking Confirmed</span>
+      <h1 class="sf-title" id="sc-title">Your Official 3D Digital Pass</h1>
+      <p class="sf-sub" id="sc-sub">Present this gate-entry QR code or download your official PDF ticket below.</p>
+
+      <div id="sc-err" class="sf-err" role="alert"></div>
+
+      <div id="sc-ticket-area" class="sf-grid" style="display:none;">
+        <div class="sf-summary-box sf-tilt-card">
+          <div class="sf-row"><span>Booking ID</span><strong id="sc-bk-id">—</strong></div>
+          <div class="sf-row"><span>Unique Ticket ID</span><strong id="sc-tkt-id" style="color:#67e8f9;">—</strong></div>
+          <div class="sf-row"><span>Event</span><strong id="sc-event">—</strong></div>
+          <div class="sf-row"><span>Date &amp; Time</span><strong id="sc-date">—</strong></div>
+          <div class="sf-row"><span>Venue</span><strong id="sc-venue">—</strong></div>
+          <div class="sf-row"><span>Guest</span><strong id="sc-name">—</strong></div>
+          <div class="sf-row"><span>Seats</span><strong id="sc-seats" style="color:#67e8f9;">—</strong></div>
+          <div class="sf-row"><span>Category</span><strong id="sc-cat">—</strong></div>
+          <div class="sf-row"><span>Amount Paid</span><strong id="sc-amount">—</strong></div>
+          <div class="sf-row"><span>Payment Status</span><strong style="color:#6ee7b7;">VERIFIED</strong></div>
+        </div>
+
+        <div class="sf-summary-box sf-tilt-card" id="sc-holo-card" style="text-align:center;">
+          <div style="font-size:.76rem; color:#c4b5fd; text-transform:uppercase; letter-spacing:1.4px; font-weight:700;">Gate Entry QR Code</div>
+          <div class="sf-qr-frame">
+            <img id="sc-qr-img" src="" alt="Ticket Entry QR Code"/>
+          </div>
+          <p style="font-size:.82rem; color:var(--muted); margin-bottom:1.1rem;">Unique entry pass — valid for venue check-in only.</p>
+          <a id="sc-pdf-btn" href="#" class="sf-btn" style="width:100%;">
+            ⬇ Download Ticket PDF
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/concert-3d-bg.js"></script>
+  <script>
+    'use strict';
+    (async function () {
+      const bookingId = new URLSearchParams(window.location.search).get('bookingId') || '';
+      const errEl = document.getElementById('sc-err');
+      const showErr = msg => { errEl.textContent = msg; errEl.classList.add('show'); };
+
+      // 3D holographic tilt on ticket QR card
+      const holo = document.getElementById('sc-holo-card');
+      if (holo && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        holo.addEventListener('mousemove', e => {
+          const r = holo.getBoundingClientRect();
+          const x = (e.clientX - r.left) / r.width - 0.5;
+          const y = (e.clientY - r.top) / r.height - 0.5;
+          holo.style.transform = `perspective(900px) rotateX(${(-y * 10).toFixed(2)}deg) rotateY(${(x * 10).toFixed(2)}deg)`;
+        });
+        holo.addEventListener('mouseleave', () => { holo.style.transform = ''; });
+      }
+
+      if (!bookingId) {
+        showErr('Missing bookingId.');
+        return;
+      }
+
+      try {
+        const res = await fetch(`/api/seat-booking/ticket/${encodeURIComponent(bookingId)}`);
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          window.setConcert3DMode && window.setConcert3DMode('pending');
+          document.getElementById('sc-pill').className = 'sf-pill pending';
+          document.getElementById('sc-pill').textContent = 'TICKET LOCKED';
+          throw new Error(data.message || 'Ticket unavailable until payment is verified.');
+        }
+
+        const t = data.ticket;
+        document.getElementById('sc-bk-id').textContent = t.bookingId;
+        document.getElementById('sc-tkt-id').textContent = t.ticketId;
+        document.getElementById('sc-event').textContent = t.eventName;
+        document.getElementById('sc-date').textContent = `${t.eventDate} · ${t.eventTime}`;
+        document.getElementById('sc-venue').textContent = t.eventVenue;
+        document.getElementById('sc-name').textContent = t.fullName;
+        document.getElementById('sc-seats').textContent = t.seatIds.join(', ');
+        document.getElementById('sc-cat').textContent = t.categories.join(', ');
+        document.getElementById('sc-amount').textContent = `₹${Number(t.totalAmount).toLocaleString('en-IN')}`;
+        document.getElementById('sc-qr-img').src = t.entryQrDataUrl;
+        document.getElementById('sc-pdf-btn').href = `/api/seat-booking/ticket/${encodeURIComponent(t.bookingId)}/pdf`;
+        document.getElementById('sc-ticket-area').style.display = 'grid';
+      } catch (err) {
+        showErr(err.message);
+      }
+    })();
+  </script>
+</body>
+</html>

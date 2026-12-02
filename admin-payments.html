@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>3D Admin Payment Verification Dashboard | Aram Events</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <link rel="stylesheet" href="/css/seat-flow.css"/>
+</head>
+<body>
+  <canvas id="bh-stage-canvas" data-mode="admin" aria-hidden="true"></canvas>
+  <div class="sf-vignette" aria-hidden="true"></div>
+
+  <nav class="sf-nav">
+    <a href="/" class="sf-brand"><span class="sf-brand-dot">♪</span> Aram Events · Admin</a>
+    <div style="display:flex; gap:1rem; align-items:center;">
+      <span id="ad-user" style="font-size:.82rem; color:#c4b5fd;"></span>
+      <a href="/seat-booking?slug=bharadwaj-autograph" class="sf-link">3D Auditorium</a>
+    </div>
+  </nav>
+
+  <main class="sf-wrap-wide">
+    <div id="ad-login-card" class="sf-card" style="max-width:460px; margin:3rem auto; display:none;">
+      <span class="sf-pill">Protected Admin Access</span>
+      <h1 class="sf-title">Admin Sign In</h1>
+      <p class="sf-sub">Only the authorized administrator (<strong>apsaragmr72@gmail.com</strong>) can verify and approve UPI payments.</p>
+      <div id="ad-login-err" class="sf-err" role="alert"></div>
+      <form id="ad-login-form">
+        <div class="sf-field">
+          <label for="ad-email">Admin Email</label>
+          <input id="ad-email" type="email" value="apsaragmr72@gmail.com" required/>
+        </div>
+        <div class="sf-field">
+          <label for="ad-pass">Password</label>
+          <input id="ad-pass" type="password" placeholder="Enter your Aram Events password" required/>
+        </div>
+        <button type="submit" class="sf-btn" style="width:100%;">Sign In to 3D Dashboard →</button>
+      </form>
+    </div>
+
+    <div id="ad-dash" class="sf-card" style="display:none;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem; margin-bottom:1.25rem;">
+        <div>
+          <span class="sf-pill verified">Authenticated Administrator</span>
+          <h1 class="sf-title">UPI Payment Verification Console</h1>
+        </div>
+        <button type="button" id="ad-refresh" class="sf-btn sf-btn-outline">↻ Refresh</button>
+      </div>
+
+      <div class="sf-kpis">
+        <div class="sf-kpi"><span>Pending Review</span><strong id="kpi-pending" style="color:#fde68a;">0</strong></div>
+        <div class="sf-kpi"><span>Verified &amp; Confirmed</span><strong id="kpi-approved" style="color:#6ee7b7;">0</strong></div>
+        <div class="sf-kpi"><span>Rejected</span><strong id="kpi-rejected" style="color:#fca5a5;">0</strong></div>
+        <div class="sf-kpi"><span>Confirmed Revenue</span><strong id="kpi-rev" style="color:#67e8f9;">₹0</strong></div>
+      </div>
+
+      <div id="ad-err" class="sf-err" role="alert"></div>
+
+      <div class="sf-tabs">
+        <button type="button" class="sf-tab active" data-tab="pending">Pending Payments (<span id="cnt-pending">0</span>)</button>
+        <button type="button" class="sf-tab" data-tab="approved">Approved Payments (<span id="cnt-approved">0</span>)</button>
+        <button type="button" class="sf-tab" data-tab="rejected">Rejected Payments (<span id="cnt-rejected">0</span>)</button>
+        <button type="button" class="sf-tab" data-tab="history">Booking History (<span id="cnt-history">0</span>)</button>
+      </div>
+
+      <div class="sf-table-wrap">
+        <table class="sf-table">
+          <thead>
+            <tr>
+              <th>Booking ID</th>
+              <th>Customer</th>
+              <th>Event &amp; Seats</th>
+              <th>Amount</th>
+              <th>UTR / Submitted</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ad-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/concert-3d-bg.js"></script>
+  <script>
+    'use strict';
+    (function () {
+      let currentTab = 'pending';
+      let cached = { pending: [], approved: [], rejected: [], history: [] };
+
+      const errEl = document.getElementById('ad-err');
+      const showErr = m => { errEl.textContent = m; errEl.classList.add('show'); };
+      const clearErr = () => { errEl.textContent = ''; errEl.classList.remove('show'); };
+
+      async function fetchBookings() {
+        clearErr();
+        const res = await fetch('/api/admin/seat-bookings', { credentials: 'include' });
+        if (res.status === 401 || res.status === 403) {
+          document.getElementById('ad-dash').style.display = 'none';
+          document.getElementById('ad-login-card').style.display = 'block';
+          if (res.status === 403) {
+            const d = await res.json();
+            const le = document.getElementById('ad-login-err');
+            le.textContent = d.message || 'Access denied.';
+            le.classList.add('show');
+          }
+          return;
+        }
+        const data = await res.json();
+        if (!res.ok || !data.success) return showErr(data.message || 'Failed to load bookings.');
+
+        document.getElementById('ad-login-card').style.display = 'none';
+        document.getElementById('ad-dash').style.display = 'block';
+        document.getElementById('ad-user').textContent = data.adminEmail;
+
+        cached = data;
+        document.getElementById('cnt-pending').textContent = data.pending.length;
+        document.getElementById('cnt-approved').textContent = data.approved.length;
+        document.getElementById('cnt-rejected').textContent = data.rejected.length;
+        document.getElementById('cnt-history').textContent = data.history.length;
+
+        document.getElementById('kpi-pending').textContent = data.pending.length;
+        document.getElementById('kpi-approved').textContent = data.approved.length;
+        document.getElementById('kpi-rejected').textContent = data.rejected.length;
+        const rev = data.approved.reduce((s, b) => s + Number(b.totalAmount || 0), 0);
+        document.getElementById('kpi-rev').textContent = `₹${rev.toLocaleString('en-IN')}`;
+
+        renderTable();
+      }
+
+      function renderTable() {
+        const rows = cached[currentTab] || [];
+        const tbody = document.getElementById('ad-tbody');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--muted); padding:2rem;">No bookings in this section.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(b => `
+          <tr>
+            <td><strong>${b.bookingId}</strong><br/><small style="color:var(--muted);">${b.ticketId || ''}</small></td>
+            <td>${b.fullName}<br/><small style="color:var(--muted);">${b.email}<br/>${b.phone}</small></td>
+            <td>${b.eventName}<br/><strong style="color:#67e8f9;">${(b.seatIds || []).join(', ')}</strong><br/><small>${(b.categories || []).join(', ')}</small></td>
+            <td><strong>₹${Number(b.totalAmount).toLocaleString('en-IN')}</strong></td>
+            <td><strong>${b.utr || '—'}</strong><br/><small style="color:var(--muted);">${b.paymentSubmittedAt ? new Date(b.paymentSubmittedAt).toLocaleString() : 'Not submitted'}</small></td>
+            <td><span class="sf-pill ${b.bookingStatus === 'CONFIRMED' ? 'verified' : (b.bookingStatus === 'REJECTED' ? 'rejected' : 'pending')}">${b.bookingStatus}</span>${b.rejectionReason ? `<br/><small>${b.rejectionReason}</small>` : ''}</td>
+            <td>
+              ${b.bookingStatus === 'PENDING_APPROVAL' ? `
+                <div style="display:flex; gap:.4rem; flex-direction:column;">
+                  <button type="button" class="sf-btn sf-btn-success" style="padding:.4rem .7rem; font-size:.76rem;" data-approve="${b.bookingId}">Approve</button>
+                  <button type="button" class="sf-btn sf-btn-danger" style="padding:.4rem .7rem; font-size:.76rem;" data-reject="${b.bookingId}">Reject</button>
+                </div>
+              ` : (b.bookingStatus === 'CONFIRMED' ? `<a href="/seat-confirmation?bookingId=${encodeURIComponent(b.bookingId)}" class="sf-link">View Ticket</a>` : '—')}
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      document.querySelectorAll('.sf-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.sf-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          currentTab = tab.dataset.tab;
+          renderTable();
+        });
+      });
+
+      document.getElementById('ad-refresh').addEventListener('click', fetchBookings);
+
+      document.getElementById('ad-tbody').addEventListener('click', async e => {
+        const approveBtn = e.target.closest('[data-approve]');
+        const rejectBtn = e.target.closest('[data-reject]');
+        if (approveBtn) {
+          const id = approveBtn.dataset.approve;
+          if (!confirm(`Confirm you received the UPI payment in your bank/UPI app for ${id}?`)) return;
+          approveBtn.disabled = true;
+          const r = await fetch(`/api/admin/seat-bookings/${encodeURIComponent(id)}/approve`, { method: 'POST', credentials: 'include' });
+          const d = await r.json();
+          if (!r.ok) showErr(d.message || 'Approval failed.');
+          await fetchBookings();
+        }
+        if (rejectBtn) {
+          const id = rejectBtn.dataset.reject;
+          const reason = prompt(`Enter rejection reason for ${id}:`);
+          if (!reason || !reason.trim()) return;
+          rejectBtn.disabled = true;
+          const r = await fetch(`/api/admin/seat-bookings/${encodeURIComponent(id)}/reject`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ reason: reason.trim() })
+          });
+          const d = await r.json();
+          if (!r.ok) showErr(d.message || 'Rejection failed.');
+          await fetchBookings();
+        }
+      });
+
+      document.getElementById('ad-login-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const le = document.getElementById('ad-login-err');
+        le.classList.remove('show');
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            email: document.getElementById('ad-email').value.trim(),
+            password: document.getElementById('ad-pass').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          le.textContent = data.message || 'Login failed.';
+          le.classList.add('show');
+          return;
+        }
+        await fetchBookings();
+      });
+
+      fetchBookings();
+    })();
+  </script>
+</body>
+</html>

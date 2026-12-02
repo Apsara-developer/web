@@ -16,6 +16,7 @@ const {
 } = require("./website-engine");
 
 const publicRegistrationsRouter = require("./public-registrations");
+const createSeatBookingRouter = require("./seat-booking");
 
 const app = express();
 
@@ -369,7 +370,32 @@ app.get("/bharadwaj", (req, res) => {
     );
 });
 
+app.get("/seat-booking", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "seat-booking.html"));
+});
+
+app.get("/seat-details", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "seat-details.html"));
+});
+
+app.get("/seat-payment", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "seat-payment.html"));
+});
+
+app.get("/seat-status", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "seat-status.html"));
+});
+
+app.get("/seat-confirmation", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "seat-confirmation.html"));
+});
+
+app.get("/admin-payments", (req, res) => {
+    res.sendFile(path.join(FRONTEND, "admin-payments.html"));
+});
+
 app.use(publicRegistrationsRouter);
+app.use(createSeatBookingRouter({ requireLogin }));
 
 // ==================================================
 // REGISTER
