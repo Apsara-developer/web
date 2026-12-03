@@ -493,7 +493,7 @@
       const safeRun = (label, fn) => {
         try { fn(); } catch (e) { console.error(`[3D Theatre] ${label} failed:`, e); }
       };
-      safeRun('TechnicalControlRoom', () => window.AramTheatreRooms.buildTechnicalControlRoom(this.scene, evName, this.stageAnimators));
+      safeRun('TechnicalControlRoom', () => window.AramTheatreRooms.buildTechnicalControlRoom(this.scene, evName, this.style.name, this.stageAnimators));
       safeRun('BackstageAndGreenRoom', () => window.AramTheatreRooms.buildBackstageAndGreenRoom(this.scene));
       safeRun('AdditionalLobbyRooms', () => window.AramTheatreRooms.buildAdditionalLobbyRooms(this.scene));
     }

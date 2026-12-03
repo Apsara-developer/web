@@ -90,10 +90,11 @@ window.AramTheatreRooms = (function () {
    * Features transparent glass front partition, Sound Mixing Console,
    * Lighting Workstation, 3 Wall Monitors, Server Cabinets with animated LEDs.
    */
-  function buildTechnicalControlRoom(scene, eventName, animators) {
+  function buildTechnicalControlRoom(scene, eventName, theatreStyleName, animators) {
     const group = new THREE.Group();
     const y0 = 11.0;
     const zCenter = 29.8;
+    const styleLabel = String(theatreStyleName || 'ROYAL GRAND THEATRE').toUpperCase();
 
     const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.5, metalness: 0.3 });
     const wallMat  = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.6, metalness: 0.2 });
@@ -117,6 +118,11 @@ window.AramTheatreRooms = (function () {
 
     const rearWall = new THREE.Mesh(new THREE.BoxGeometry(14, 3.4, 0.22), wallMat);
     rearWall.position.set(0, y0 + 1.7, zCenter + 3.0);
+
+    // Outer (+Z) illuminated 3D nameboard on the upper rectangular structure facing Entrance & Overview
+    const outerUpperBoard = make3DPlaque(styleLabel, 'MAIN LED DISPLAY', 10.6, 2.2, '#020b1c', '#22d3ee');
+    outerUpperBoard.position.set(0, y0 + 1.7, zCenter + 3.16);
+    group.add(outerUpperBoard);
 
     [-6.9, 6.9].forEach(x => {
       const sideWall = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.4, 6.2), wallMat);
