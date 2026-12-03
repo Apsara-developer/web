@@ -99,6 +99,8 @@
         document.getElementById('sd-qty').textContent = String(r.seatIds.length);
         document.getElementById('sd-total').textContent = `₹${Number(r.totalAmount).toLocaleString('en-IN')}`;
         document.getElementById('sd-exp').textContent = new Date(r.expiresAt).toLocaleTimeString();
+        const backLink = document.querySelector('.sf-nav .sf-link');
+        if (backLink && r.eventSlug) backLink.href = `/seat-booking?slug=${encodeURIComponent(r.eventSlug)}`;
       } catch (e) {
         showErr(e.message);
         document.getElementById('sd-submit').disabled = true;

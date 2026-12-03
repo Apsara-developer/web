@@ -111,6 +111,8 @@
 
         const b = data.booking;
         currentUpiId = data.upiId;
+        const backLink = document.querySelector('.sf-nav .sf-link');
+        if (backLink && b.eventSlug) backLink.href = `/seat-booking?slug=${encodeURIComponent(b.eventSlug)}`;
         document.getElementById('sp-bk-id').textContent = b.bookingId;
         document.getElementById('sp-event').textContent = b.eventName;
         document.getElementById('sp-seats').textContent = b.seatIds.join(', ');

@@ -49,7 +49,15 @@ html, body { height: 100%; background: var(--bg); color: var(--silver); font-fam
 .sb-event-heading h1 { font-family: 'Space Grotesk', sans-serif; font-size: 1rem; font-weight: 700; color: var(--white); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sb-event-heading p { font-size: .75rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.sb-cam-pills { display: flex; gap: .4rem; flex-wrap: wrap; }
+.sb-cam-pills { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+.sb-cam-select {
+  background: rgba(12, 6, 30, 0.9); border: 1px solid var(--border); color: var(--white);
+  padding: .38rem .75rem; border-radius: 999px; font-size: .76rem; font-weight: 600; outline: none; cursor: pointer;
+}
+.sb-loc-badge {
+  background: rgba(124, 58, 237, 0.25); border: 1px solid rgba(192, 132, 252, 0.45);
+  color: #e9d5ff; padding: .15rem .6rem; border-radius: 999px; font-size: .72rem; font-weight: 700;
+}
 .sb-cam-btn {
   background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
   color: var(--muted); padding: .38rem .78rem; border-radius: 999px;

@@ -220,15 +220,11 @@
         $('#e3d-spots-note').textContent = `${ev.spotsRemaining} spots remaining · Instant confirmation, no account required.`;
       }
 
-      // CTA & Footer
+      // CTA & Footer — 3D Seat Booking available for ALL events
       const seatBtn = $('#e3d-seat-booking-btn');
       if (seatBtn) {
-        if (ev.slug === 'bharadwaj-autograph') {
-          seatBtn.href = `/seat-booking?slug=${encodeURIComponent(ev.slug)}`;
-          seatBtn.style.display = 'inline-flex';
-        } else {
-          seatBtn.style.display = 'none';
-        }
+        seatBtn.href = `/seat-booking?slug=${encodeURIComponent(ev.slug)}`;
+        seatBtn.style.display = 'inline-flex';
       }
       if ($('#e3d-cta-name')) $('#e3d-cta-name').textContent = ev.name;
       if ($('#e3d-cta-sub')) $('#e3d-cta-sub').textContent = `${ev.date || ''} · ${[ev.venue, ev.city].filter(Boolean).join(', ')}`;

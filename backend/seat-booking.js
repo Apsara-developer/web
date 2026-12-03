@@ -11,31 +11,34 @@ const nodemailer = require("nodemailer");
 const DATA_DIR = path.join(__dirname, "data");
 const EVENTS_FILE = path.join(DATA_DIR, "events.json");
 const SEAT_BOOKINGS_FILE = path.join(DATA_DIR, "seat-bookings.json");
+const THEATRE_CONFIGS_FILE = path.join(DATA_DIR, "theatre-configs.json");
 
 const RESERVATION_TTL_MS = 15 * 60 * 1000; // 15-minute temporary seat hold
 const MAX_SEATS_PER_BOOKING = 8;
-const SEAT_ENABLED_SLUGS = new Set(["bharadwaj-autograph"]);
 
 const CATEGORIES = {
-    VIP:      { name: "VIP",      price: 2499, color: "#a855f7", rows: ["A", "B"],           description: "Front-row acoustic sweet spot · Priority lounge" },
-    Premium:  { name: "Premium",  price: 1499, color: "#eab308", rows: ["C", "D", "E"],      description: "Elevated center sightlines · Priority check-in" },
-    Gold:     { name: "Gold",     price: 999,  color: "#f59e0b", rows: ["F", "G", "H"],      description: "Balanced auditorium acoustics · Main floor" },
-    Standard: { name: "Standard", price: 499,  color: "#10b981", rows: ["I", "J", "K", "L"], description: "Upper floor & elevated balcony panoramic view" }
+    VIP:      { name: "VIP",      price: 2499, color: "#a855f7", rows: ["A", "B", "VB"],     description: "Front-row & Private VIP Boxes · VIP Lounge access" },
+    Premium:  { name: "Premium",  price: 1499, color: "#eab308", rows: ["C", "D", "E", "F"], description: "Elevated center sightlines · Priority check-in" },
+    Gold:     { name: "Gold",     price: 999,  color: "#f59e0b", rows: ["G", "H", "I", "J", "K", "L"], description: "Main floor & Lower Balcony acoustics" },
+    Standard: { name: "Standard", price: 499,  color: "#10b981", rows: ["M", "N"],           description: "Upper Grand Balcony panoramic view" }
 };
 
 const ROW_CONFIG = [
-    { row: "A", category: "VIP",      seats: 14, tier: "floor" },
-    { row: "B", category: "VIP",      seats: 14, tier: "floor" },
-    { row: "C", category: "Premium",  seats: 14, tier: "floor" },
-    { row: "D", category: "Premium",  seats: 14, tier: "floor" },
-    { row: "E", category: "Premium",  seats: 14, tier: "floor" },
-    { row: "F", category: "Gold",     seats: 14, tier: "floor" },
-    { row: "G", category: "Gold",     seats: 14, tier: "floor" },
-    { row: "H", category: "Gold",     seats: 14, tier: "floor" },
-    { row: "I", category: "Standard", seats: 14, tier: "floor" },
-    { row: "J", category: "Standard", seats: 14, tier: "floor" },
-    { row: "K", category: "Standard", seats: 10, tier: "balcony" },
-    { row: "L", category: "Standard", seats: 10, tier: "balcony" }
+    { row: "A",  category: "VIP",      seats: 14, tier: "floor" },
+    { row: "B",  category: "VIP",      seats: 14, tier: "floor" },
+    { row: "C",  category: "Premium",  seats: 16, tier: "floor" },
+    { row: "D",  category: "Premium",  seats: 16, tier: "floor" },
+    { row: "E",  category: "Premium",  seats: 16, tier: "floor" },
+    { row: "F",  category: "Premium",  seats: 16, tier: "floor" },
+    { row: "G",  category: "Gold",     seats: 16, tier: "floor" },
+    { row: "H",  category: "Gold",     seats: 16, tier: "floor" },
+    { row: "I",  category: "Gold",     seats: 16, tier: "floor" },
+    { row: "J",  category: "Gold",     seats: 16, tier: "floor" },
+    { row: "K",  category: "Gold",     seats: 18, tier: "balcony1" },
+    { row: "L",  category: "Gold",     seats: 18, tier: "balcony1" },
+    { row: "M",  category: "Standard", seats: 18, tier: "balcony2" },
+    { row: "N",  category: "Standard", seats: 18, tier: "balcony2" },
+    { row: "VB", category: "VIP",      seats: 12, tier: "vipbox" }
 ];
 
 function buildSeatCatalog() {
@@ -107,6 +110,41 @@ function readStore() {
 
 function writeStore(store) {
     writeJsonAtomic(SEAT_BOOKINGS_FILE, store);
+}
+
+function defaultStyleForCategory(category) {
+    const cat = String(category || "").toLowerCase();
+    if (/auto|car|motor|vehicle|mobility|ev\b/.test(cat)) return { theatreStyle: "arena360", stageTheme: "automotive" };
+    if (/tech|summit|ai\b|software|digital|cyber|code|hack/.test(cat)) return { theatreStyle: "holographic", stageTheme: "tech" };
+    if (/business|conference|annual|forum|symposium|exec/.test(cat)) return { theatreStyle: "convention", stageTheme: "business" };
+    if (/art|workshop|lab|design|ux|craft|gallery/.test(cat)) return { theatreStyle: "art", stageTheme: "art" };
+    if (/festival|cultural|carnival|fair|heritage|courtyard/.test(cat)) return { theatreStyle: "amphitheatre", stageTheme: "cultural" };
+    return { theatreStyle: "royal", stageTheme: "music" };
+}
+
+function readTheatreOverrides() {
+    const raw = readJsonSafe(THEATRE_CONFIGS_FILE, {});
+    return raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+}
+
+function resolveEventTheatreConfig(event) {
+    const defaults = defaultStyleForCategory(event?.category);
+    const overrides = readTheatreOverrides();
+    const ov = overrides[String(event?.slug || "").toLowerCase()] || {};
+    const prices = {
+        VIP: Number(ov.categoryPrices?.VIP) > 0 ? Number(ov.categoryPrices.VIP) : CATEGORIES.VIP.price,
+        Premium: Number(ov.categoryPrices?.Premium) > 0 ? Number(ov.categoryPrices.Premium) : CATEGORIES.Premium.price,
+        Gold: Number(ov.categoryPrices?.Gold) > 0 ? Number(ov.categoryPrices.Gold) : CATEGORIES.Gold.price,
+        Standard: Number(ov.categoryPrices?.Standard) > 0 ? Number(ov.categoryPrices.Standard) : CATEGORIES.Standard.price
+    };
+    return {
+        theatreStyle: ov.theatreStyle || defaults.theatreStyle,
+        stageTheme: ov.stageTheme || defaults.stageTheme,
+        lightingMode: ov.lightingMode || "performance",
+        customHeadline: ov.customHeadline || "",
+        customTagline: ov.customTagline || "",
+        categoryPrices: prices
+    };
 }
 
 function getEventMeta(slug) {
@@ -228,20 +266,26 @@ function createSeatBookingRouter({ requireLogin } = {}) {
         });
     };
 
-    // 1. Seat Availability & Config
+    // 1. Seat Availability & Config (Universal for all published events)
     router.get("/api/seat-booking/config", (req, res) => {
         const slug = String(req.query?.slug || "bharadwaj-autograph").trim().toLowerCase();
-        if (!SEAT_ENABLED_SLUGS.has(slug)) {
-            return res.status(404).json({ success: false, message: "3D Seat Booking is not enabled for this event." });
-        }
         const event = getEventMeta(slug);
         if (!event) return res.status(404).json({ success: false, message: "Event not found." });
 
+        const theatreConfig = resolveEventTheatreConfig(event);
         const store = readStore();
         const occupied = computeOccupiedSeats(store, slug);
+        const categories = Object.values(CATEGORIES).map(c => ({
+            ...c,
+            price: theatreConfig.categoryPrices[c.name] || c.price
+        }));
         const seats = SEAT_CATALOG.map(s => {
             const occ = occupied.get(s.seatId);
-            return { ...s, status: occ ? occ.status : "available" };
+            return {
+                ...s,
+                price: theatreConfig.categoryPrices[s.category] || s.price,
+                status: occ ? occ.status : "available"
+            };
         });
 
         return res.json({
@@ -250,14 +294,63 @@ function createSeatBookingRouter({ requireLogin } = {}) {
             currency: "INR",
             currencySymbol: "₹",
             maxSeatsPerBooking: MAX_SEATS_PER_BOOKING,
+            theatreConfig,
             event: {
                 id: event.id, slug: event.slug, name: event.name, tagline: event.tagline,
+                category: event.category || "Event", bannerImage: event.bannerImage || "",
                 date: event.date, time: event.time, venue: event.venue, city: event.city
             },
-            categories: Object.values(CATEGORIES),
+            categories,
             rows: ROW_CONFIG,
             seats
         });
+    });
+
+    // Admin Theatre Configurator APIs
+    router.get("/api/admin/theatre-config", requireAdmin, (req, res) => {
+        const events = readJsonSafe(EVENTS_FILE, []);
+        const list = (Array.isArray(events) ? events : []).map(ev => ({
+            slug: ev.slug,
+            name: ev.name,
+            category: ev.category,
+            theatreConfig: resolveEventTheatreConfig(ev)
+        }));
+        return res.json({ success: true, events: list });
+    });
+
+    router.post("/api/admin/theatre-config", requireAdmin, (req, res) => {
+        try {
+            const body = req.body || {};
+            const slug = String(body.slug || "").trim().toLowerCase();
+            const event = getEventMeta(slug);
+            if (!event) return res.status(404).json({ success: false, message: "Event not found." });
+
+            const allowedStyles = new Set(["royal", "arena360", "holographic", "amphitheatre", "art", "convention"]);
+            const allowedThemes = new Set(["music", "tech", "business", "automotive", "art", "cultural"]);
+            const allowedLights = new Set(["performance", "night", "daylight"]);
+
+            const overrides = readTheatreOverrides();
+            overrides[slug] = {
+                theatreStyle: allowedStyles.has(body.theatreStyle) ? body.theatreStyle : defaultStyleForCategory(event.category).theatreStyle,
+                stageTheme: allowedThemes.has(body.stageTheme) ? body.stageTheme : defaultStyleForCategory(event.category).stageTheme,
+                lightingMode: allowedLights.has(body.lightingMode) ? body.lightingMode : "performance",
+                customHeadline: String(body.customHeadline || "").trim().slice(0, 60),
+                customTagline: String(body.customTagline || "").trim().slice(0, 80),
+                categoryPrices: {
+                    VIP: Math.max(100, Number(body.categoryPrices?.VIP) || CATEGORIES.VIP.price),
+                    Premium: Math.max(100, Number(body.categoryPrices?.Premium) || CATEGORIES.Premium.price),
+                    Gold: Math.max(100, Number(body.categoryPrices?.Gold) || CATEGORIES.Gold.price),
+                    Standard: Math.max(100, Number(body.categoryPrices?.Standard) || CATEGORIES.Standard.price)
+                },
+                updatedBy: req.user.email,
+                updatedAt: new Date().toISOString()
+            };
+            writeJsonAtomic(THEATRE_CONFIGS_FILE, overrides);
+            return res.json({ success: true, theatreConfig: resolveEventTheatreConfig(event) });
+        } catch (err) {
+            console.error("THEATRE CONFIG SAVE ERROR:", err);
+            return res.status(500).json({ success: false, message: "Unable to save theatre configuration." });
+        }
     });
 
     // 2. Reserve Seats (Temporary Hold)
@@ -265,9 +358,6 @@ function createSeatBookingRouter({ requireLogin } = {}) {
         try {
             const body = req.body || {};
             const slug = String(body.eventSlug || "bharadwaj-autograph").trim().toLowerCase();
-            if (!SEAT_ENABLED_SLUGS.has(slug)) {
-                return res.status(404).json({ success: false, message: "3D Seat Booking is not enabled for this event." });
-            }
             const event = getEventMeta(slug);
             if (!event) return res.status(404).json({ success: false, message: "Event not found." });
 
@@ -287,7 +377,11 @@ function createSeatBookingRouter({ requireLogin } = {}) {
                 const conflicts = seatIds.filter(sid => occupied.has(sid));
                 if (conflicts.length > 0) return { conflict: true, conflicts };
 
-                const seatDetails = seatIds.map(sid => SEAT_MAP.get(sid));
+                const tc = resolveEventTheatreConfig(event);
+                const seatDetails = seatIds.map(sid => {
+                    const base = SEAT_MAP.get(sid);
+                    return { ...base, price: tc.categoryPrices[base.category] || base.price };
+                });
                 const totalAmount = seatDetails.reduce((sum, s) => sum + s.price, 0);
                 const reservation = {
                     reservationId: "RES-" + crypto.randomUUID(),
@@ -365,9 +459,13 @@ function createSeatBookingRouter({ requireLogin } = {}) {
                 }
 
                 // Server-side price calculation (never trust client)
-                const seatDetails = reservation.seatIds.map(sid => SEAT_MAP.get(sid)).filter(Boolean);
-                const totalAmount = seatDetails.reduce((sum, s) => sum + s.price, 0);
                 const event = getEventMeta(reservation.eventSlug);
+                const tc = resolveEventTheatreConfig(event);
+                const seatDetails = reservation.seatIds.map(sid => {
+                    const base = SEAT_MAP.get(sid);
+                    return base ? { ...base, price: tc.categoryPrices[base.category] || base.price } : null;
+                }).filter(Boolean);
+                const totalAmount = seatDetails.reduce((sum, s) => sum + s.price, 0);
 
                 const bookingId = "ARAM-BK-" + crypto.randomBytes(3).toString("hex").toUpperCase();
                 const booking = {
@@ -375,6 +473,7 @@ function createSeatBookingRouter({ requireLogin } = {}) {
                     reservationId,
                     eventSlug: reservation.eventSlug,
                     eventName: reservation.eventName,
+                    eventCategory: event ? (event.category || "Event") : "Event",
                     eventDate: event ? event.date : "",
                     eventTime: event ? event.time : "",
                     eventVenue: event ? [event.venue, event.city].filter(Boolean).join(", ") : "",
@@ -445,7 +544,9 @@ function createSeatBookingRouter({ requireLogin } = {}) {
                 qrDataUrl,
                 booking: {
                     bookingId: booking.bookingId,
+                    eventSlug: booking.eventSlug,
                     eventName: booking.eventName,
+                    eventCategory: booking.eventCategory || "Event",
                     eventDate: booking.eventDate,
                     eventVenue: booking.eventVenue,
                     seatIds: booking.seatIds,
@@ -586,6 +687,7 @@ function createSeatBookingRouter({ requireLogin } = {}) {
                 bookingId: b.bookingId,
                 eventSlug: b.eventSlug,
                 eventName: b.eventName,
+                eventCategory: b.eventCategory || "Event",
                 eventDate: b.eventDate,
                 eventVenue: b.eventVenue,
                 seatIds: b.seatIds,
@@ -795,7 +897,9 @@ function createSeatBookingRouter({ requireLogin } = {}) {
             ticket: {
                 bookingId: b.bookingId,
                 ticketId: b.ticketId,
+                eventSlug: b.eventSlug,
                 eventName: b.eventName,
+                eventCategory: b.eventCategory || "Event",
                 eventDate: b.eventDate,
                 eventTime: b.eventTime,
                 eventVenue: b.eventVenue,

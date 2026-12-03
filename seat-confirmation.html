@@ -99,6 +99,8 @@
         }
 
         const t = data.ticket;
+        const backLink = document.querySelector('.sf-nav .sf-link');
+        if (backLink && t.eventSlug) backLink.href = `/event?slug=${encodeURIComponent(t.eventSlug)}`;
         document.getElementById('sc-bk-id').textContent = t.bookingId;
         document.getElementById('sc-tkt-id').textContent = t.ticketId;
         document.getElementById('sc-event').textContent = t.eventName;

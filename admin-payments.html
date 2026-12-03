@@ -62,9 +62,10 @@
         <button type="button" class="sf-tab" data-tab="approved">Approved Payments (<span id="cnt-approved">0</span>)</button>
         <button type="button" class="sf-tab" data-tab="rejected">Rejected Payments (<span id="cnt-rejected">0</span>)</button>
         <button type="button" class="sf-tab" data-tab="history">Booking History (<span id="cnt-history">0</span>)</button>
+        <button type="button" class="sf-tab" data-tab="theatre">3D Theatre Configurator</button>
       </div>
 
-      <div class="sf-table-wrap">
+      <div id="ad-table-section" class="sf-table-wrap">
         <table class="sf-table">
           <thead>
             <tr>
@@ -79,6 +80,59 @@
           </thead>
           <tbody id="ad-tbody"></tbody>
         </table>
+      </div>
+
+      <div id="ad-theatre-section" class="sf-summary-box" style="display:none; margin-top:1rem;">
+        <h3 style="margin-bottom:.6rem;">Customize Event 3D Theatre &amp; Pricing</h3>
+        <form id="ad-tc-form" class="sf-grid">
+          <div>
+            <div class="sf-field">
+              <label for="tc-event">Select Event</label>
+              <select id="tc-event" style="width:100%; background:rgba(2,0,12,.55); border:1px solid rgba(167,139,250,.25); border-radius:12px; padding:.75rem; color:#fff;"></select>
+            </div>
+            <div class="sf-field">
+              <label for="tc-style">Theatre Architecture Style</label>
+              <select id="tc-style" style="width:100%; background:rgba(2,0,12,.55); border:1px solid rgba(167,139,250,.25); border-radius:12px; padding:.75rem; color:#fff;">
+                <option value="royal">Royal Grand Theatre</option>
+                <option value="arena360">Futuristic 360 Arena</option>
+                <option value="holographic">Holographic Theatre</option>
+                <option value="amphitheatre">Open-Air Amphitheatre</option>
+                <option value="art">Immersive Art Theatre</option>
+                <option value="convention">Convention Mega Hall</option>
+              </select>
+            </div>
+            <div class="sf-field">
+              <label for="tc-theme">Stage Props &amp; Visual Theme</label>
+              <select id="tc-theme" style="width:100%; background:rgba(2,0,12,.55); border:1px solid rgba(167,139,250,.25); border-radius:12px; padding:.75rem; color:#fff;">
+                <option value="music">Music Concert</option>
+                <option value="tech">Technology &amp; Holograms</option>
+                <option value="business">Business Conference</option>
+                <option value="automotive">Automotive Arena</option>
+                <option value="art">Art &amp; Creative</option>
+                <option value="cultural">Cultural Festival</option>
+              </select>
+            </div>
+            <div class="sf-field">
+              <label for="tc-light">Default Lighting Mode</label>
+              <select id="tc-light" style="width:100%; background:rgba(2,0,12,.55); border:1px solid rgba(167,139,250,.25); border-radius:12px; padding:.75rem; color:#fff;">
+                <option value="performance">Performance</option>
+                <option value="night">Night</option>
+                <option value="daylight">Bright</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="sf-field"><label for="tc-head">LED Screen Headline (Optional)</label><input id="tc-head" type="text" placeholder="Custom stage LED title"/></div>
+            <div class="sf-field"><label for="tc-tag">LED Screen Subtitle (Optional)</label><input id="tc-tag" type="text" placeholder="Custom stage LED subtitle"/></div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:.6rem;">
+              <div class="sf-field"><label for="tc-p-vip">VIP Price (₹)</label><input id="tc-p-vip" type="number" min="100" value="2499"/></div>
+              <div class="sf-field"><label for="tc-p-prem">Premium Price (₹)</label><input id="tc-p-prem" type="number" min="100" value="1499"/></div>
+              <div class="sf-field"><label for="tc-p-gold">Gold Price (₹)</label><input id="tc-p-gold" type="number" min="100" value="999"/></div>
+              <div class="sf-field"><label for="tc-p-std">Standard Price (₹)</label><input id="tc-p-std" type="number" min="100" value="499"/></div>
+            </div>
+            <button type="submit" class="sf-btn" style="width:100%;">Save 3D Theatre Configuration</button>
+          </div>
+        </form>
       </div>
     </div>
   </main>
@@ -162,8 +216,66 @@
           document.querySelectorAll('.sf-tab').forEach(t => t.classList.remove('active'));
           tab.classList.add('active');
           currentTab = tab.dataset.tab;
-          renderTable();
+          const isTheatre = currentTab === 'theatre';
+          document.getElementById('ad-table-section').style.display = isTheatre ? 'none' : 'block';
+          document.getElementById('ad-theatre-section').style.display = isTheatre ? 'block' : 'none';
+          if (isTheatre) loadTheatreConfigs();
+          else renderTable();
         });
+      });
+
+      let theatreEvents = [];
+      async function loadTheatreConfigs() {
+        const res = await fetch('/api/admin/theatre-config', { credentials: 'include' });
+        const data = await res.json();
+        if (!res.ok || !data.success) return;
+        theatreEvents = data.events || [];
+        const sel = document.getElementById('tc-event');
+        sel.innerHTML = theatreEvents.map(ev => `<option value="${ev.slug}">${ev.name} (${ev.category})</option>`).join('');
+        populateTheatreForm();
+      }
+      function populateTheatreForm() {
+        const slug = document.getElementById('tc-event').value;
+        const found = theatreEvents.find(e => e.slug === slug);
+        if (!found) return;
+        const c = found.theatreConfig;
+        document.getElementById('tc-style').value = c.theatreStyle;
+        document.getElementById('tc-theme').value = c.stageTheme;
+        document.getElementById('tc-light').value = c.lightingMode;
+        document.getElementById('tc-head').value = c.customHeadline || '';
+        document.getElementById('tc-tag').value = c.customTagline || '';
+        document.getElementById('tc-p-vip').value = c.categoryPrices.VIP;
+        document.getElementById('tc-p-prem').value = c.categoryPrices.Premium;
+        document.getElementById('tc-p-gold').value = c.categoryPrices.Gold;
+        document.getElementById('tc-p-std').value = c.categoryPrices.Standard;
+      }
+      document.getElementById('tc-event').addEventListener('change', populateTheatreForm);
+      document.getElementById('ad-tc-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        clearErr();
+        const r = await fetch('/api/admin/theatre-config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            slug: document.getElementById('tc-event').value,
+            theatreStyle: document.getElementById('tc-style').value,
+            stageTheme: document.getElementById('tc-theme').value,
+            lightingMode: document.getElementById('tc-light').value,
+            customHeadline: document.getElementById('tc-head').value,
+            customTagline: document.getElementById('tc-tag').value,
+            categoryPrices: {
+              VIP: Number(document.getElementById('tc-p-vip').value),
+              Premium: Number(document.getElementById('tc-p-prem').value),
+              Gold: Number(document.getElementById('tc-p-gold').value),
+              Standard: Number(document.getElementById('tc-p-std').value)
+            }
+          })
+        });
+        const d = await r.json();
+        if (!r.ok || !d.success) return showErr(d.message || 'Save failed.');
+        alert('3D Theatre configuration saved!');
+        await loadTheatreConfigs();
       });
 
       document.getElementById('ad-refresh').addEventListener('click', fetchBookings);

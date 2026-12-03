@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="Interactive 3D Auditorium Seat Booking — Aram Events."/>
-  <title>3D Auditorium Seat Selection | Aram Events</title>
+  <meta name="description" content="Aram Events — Ultra-Realistic 3D Virtual Theatre Explorer & Seat Booking."/>
+  <title>3D Theatre Explorer | Aram Events</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
@@ -20,30 +20,44 @@
 
   <div id="sb-loader" aria-hidden="true">
     <div class="sb-loader-ring"></div>
-    <div class="sb-loader-text">Entering 3D Auditorium…</div>
+    <div class="sb-loader-text">Entering 3D Virtual Theatre…</div>
   </div>
 
   <header class="sb-header">
     <div class="sb-header-left">
       <a id="sb-back-link" href="/event?slug=bharadwaj-autograph" class="sb-back-btn">← Back to Event</a>
       <div class="sb-event-heading">
-        <h1 id="sb-event-name">Bharadwaj's Autograph</h1>
-        <p id="sb-event-meta">Loading auditorium…</p>
+        <h1 id="sb-event-name">Loading Theatre…</h1>
+        <p id="sb-event-meta">Preparing architecture…</p>
       </div>
     </div>
 
     <div class="sb-header-controls">
-      <div class="sb-cam-pills" role="group" aria-label="Camera views">
-        <button type="button" class="sb-cam-btn active" data-view="overview">Overview</button>
-        <button type="button" class="sb-cam-btn" data-view="stage">Stage View</button>
-        <button type="button" class="sb-cam-btn" data-view="vip">VIP Front</button>
-        <button type="button" class="sb-cam-btn" data-view="balcony">Balcony</button>
+      <div class="sb-cam-pills" role="group" aria-label="Camera and theatre controls">
+        <select id="sb-cam-select" class="sb-cam-select" aria-label="Select 3D camera mode">
+          <option value="overview">Overview</option>
+          <option value="entrance">Cinematic Entrance</option>
+          <option value="orbit360">360° Exploration</option>
+          <option value="walkthrough">First-Person Walkthrough</option>
+          <option value="drone">Overhead Drone</option>
+          <option value="stage">Stage Close-Up</option>
+          <option value="ground">Ground-Floor Seating</option>
+          <option value="balcony">Balcony View</option>
+          <option value="vip">VIP Lounge &amp; Boxes</option>
+          <option value="backstage">Backstage &amp; Green Rooms</option>
+          <option value="seat">Seat-Level Perspective</option>
+          <option value="cutaway">Architectural Cutaway</option>
+        </select>
+        <button type="button" class="sb-cam-btn" id="sb-tour-btn" title="Guided Theatre Walkthrough">▶ Guided Tour</button>
+        <button type="button" class="sb-cam-btn" id="sb-lighting-btn" title="Toggle Performance / Night Mode">⚡ Performance</button>
+        <button type="button" class="sb-cam-btn" id="sb-reset-cam" title="Reset camera">↺ Reset</button>
+        <button type="button" class="sb-cam-btn" id="sb-quality-btn" title="Toggle 3D quality">HQ</button>
       </div>
     </div>
   </header>
 
   <main class="sb-workspace">
-    <section class="sb-viewport" aria-label="Interactive 3D auditorium">
+    <section class="sb-viewport" aria-label="Interactive 3D virtual theatre">
       <canvas id="sb-canvas"></canvas>
 
       <div class="sb-hud-top">
@@ -53,12 +67,13 @@
           <span class="sb-leg-item"><i class="dot booked"></i> Booked</span>
           <span class="sb-leg-item"><i class="dot vip"></i> VIP</span>
           <span class="sb-leg-item"><i class="dot premium"></i> Premium</span>
+          <span class="sb-loc-badge" id="sb-loc-badge">Main Auditorium</span>
         </div>
         <div class="sb-cat-bar" id="sb-cat-bar" aria-label="Ticket categories"></div>
       </div>
 
-      <div class="sb-hud-hint">
-        Drag to rotate · Scroll / Pinch to zoom · Tap any green seat to select
+      <div class="sb-hud-hint" id="sb-hud-hint">
+        Drag to rotate · Scroll / Pinch to zoom · Tap any green seat to select · WASD / Arrows in Walkthrough
       </div>
 
       <div id="sb-tooltip" class="sb-tooltip" role="status" aria-hidden="true"></div>
@@ -67,8 +82,8 @@
     <aside class="sb-sidebar" aria-label="Booking summary">
       <div class="sb-panel" id="sb-summary-panel">
         <div class="sb-panel-head">
-          <span class="sb-badge">Step 1 of 4 · 3D Seat Selection</span>
-          <h2 id="sb-summary-event">Bharadwaj's Autograph</h2>
+          <span class="sb-badge" id="sb-style-badge">Step 1 of 4 · 3D Theatre Explorer</span>
+          <h2 id="sb-summary-event">Loading…</h2>
         </div>
 
         <div class="sb-section">
@@ -77,7 +92,7 @@
             <span id="sb-seat-count-pill">0 / 8</span>
           </div>
           <div id="sb-selected-chips" class="sb-chips">
-            <p class="sb-empty-hint">Click any available (green) seat in the 3D auditorium to select it.</p>
+            <p class="sb-empty-hint">Click any available (green) seat in the 3D theatre to select it.</p>
           </div>
         </div>
 
