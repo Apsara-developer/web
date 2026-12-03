@@ -9,10 +9,11 @@
 (function () {
   const $ = (sel, ctx) => (ctx || document).querySelector(sel);
 
-  const COLOR_AVAILABLE = new THREE.Color(0x10b981);
-  const COLOR_BOOKED    = new THREE.Color(0xef4444);
-  const COLOR_SELECTED  = new THREE.Color(0x3b82f6);
-  const COLOR_HOVER     = new THREE.Color(0x38bdf8);
+  const HAS_THREE = typeof THREE !== 'undefined';
+  const COLOR_AVAILABLE = HAS_THREE ? new THREE.Color(0x10b981) : null;
+  const COLOR_BOOKED    = HAS_THREE ? new THREE.Color(0xef4444) : null;
+  const COLOR_SELECTED  = HAS_THREE ? new THREE.Color(0x3b82f6) : null;
+  const COLOR_HOVER     = HAS_THREE ? new THREE.Color(0x38bdf8) : null;
 
   const CAMERA_VIEWS = {
     overview:    { pos: [0, 23, 33],      target: [0, 2.5, -2],   label: 'Main Auditorium Overview' },
@@ -24,7 +25,8 @@
     ground:      { pos: [0, 3.6, 12],     target: [0, 3.0, -14],  label: 'Ground-Floor Seating' },
     balcony:     { pos: [0, 14.5, 29],    target: [0, 3.2, -12],  label: 'Grand Balcony View' },
     vip:         { pos: [-11.5, 6.2, 4.5],target: [0, 2.5, -13],  label: 'VIP Private Box & Lounge' },
-    backstage:   { pos: [0, 6.0, -28],    target: [0, 2.5, -22],  label: 'Backstage & Green Rooms' },
+    controlroom: { pos: [0, 12.8, 31.2],  target: [0, 12.0, 14.0], label: 'Technical Control Room' },
+    backstage:   { pos: [0, 4.8, -32.0],  target: [0, 1.5, -26.5], label: 'Backstage & Green Rooms' },
     seat:        { pos: [0, 2.5, -2],     target: [0, 4.5, -18],  label: 'Seat-Level Perspective' },
     cutaway:     { pos: [34, 22, 14],     target: [0, 4.0, 2],    label: 'Architectural Cutaway' }
   };
@@ -39,14 +41,20 @@
   };
 
   function makeSignTexture(text, bgHex = '#0f172a', fgHex = '#67e8f9') {
-    const c = document.createElement('canvas');
-    c.width = 512; c.height = 128;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 512, 128);
-    ctx.strokeStyle = fgHex; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 120);
-    ctx.fillStyle = fgHex; ctx.font = 'bold 38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 66);
-    return new THREE.CanvasTexture(c);
+    try {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 128;
+      const ctx = c.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = fgHex; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 120);
+      ctx.fillStyle = fgHex; ctx.font = 'bold 38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 256, 66);
+      return new THREE.CanvasTexture(c);
+    } catch (e) {
+      console.warn('[SeatBooking3D] Sign texture fallback used:', e);
+      return null;
+    }
   }
 
   class CompleteVirtualTheatre {
@@ -76,10 +84,10 @@
       this.pointer = null;
       this.targetCamPos = null;
       this.targetLookAt = null;
-      this.outerShellGroup = new THREE.Group();
+      this.outerShellGroup = HAS_THREE ? new THREE.Group() : null;
       this.ambientLight = null;
       this.keyLight = null;
-      this.dummy = new THREE.Object3D();
+      this.dummy = HAS_THREE ? new THREE.Object3D() : null;
     }
 
     async init() {
@@ -391,26 +399,14 @@
     }
 
     buildBackstageAndControlRoom() {
-      // Backstage & Green Rooms behind the main LED wall (z = -24 .. -32)
-      const roomMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.55 });
-      const bsFloor = new THREE.Mesh(new THREE.BoxGeometry(24, 0.4, 9), roomMat);
-      bsFloor.position.set(0, 0.2, -26.5);
-      const greenSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.5, 0.9),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture('BACKSTAGE & GREEN ROOMS', '#0f172a', '#e879f9') })
-      );
-      greenSign.position.set(0, 3.8, -23.5);
-      this.scene.add(bsFloor, greenSign);
-
-      // Technical Control Room Booth (upper rear center z = 25, y = 11)
-      const booth = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.8, 3.2), roomMat);
-      booth.position.set(0, 11.2, 25.0);
-      const boothSign = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.2, 0.7),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture('TECHNICAL CONTROL ROOM', '#020617', '#22d3ee') })
-      );
-      boothSign.position.set(0, 12.9, 23.3);
-      this.scene.add(booth, boothSign);
+      if (!window.AramTheatreRooms) return;
+      const evName = this.config?.event?.name || 'Aram Events';
+      const safeRun = (label, fn) => {
+        try { fn(); } catch (e) { console.error(`[3D Theatre] ${label} failed:`, e); }
+      };
+      safeRun('TechnicalControlRoom', () => window.AramTheatreRooms.buildTechnicalControlRoom(this.scene, evName, this.stageAnimators));
+      safeRun('BackstageAndGreenRoom', () => window.AramTheatreRooms.buildBackstageAndGreenRoom(this.scene));
+      safeRun('AdditionalLobbyRooms', () => window.AramTheatreRooms.buildAdditionalLobbyRooms(this.scene));
     }
 
     buildStageAndLEDs() {
@@ -467,6 +463,16 @@
         sideLed.position.set(x, 5.4, -17.2);
         sideLed.rotation.y = x < 0 ? 0.38 : -0.38;
         this.scene.add(sideLed);
+      });
+
+      // Stage Speaker Arrays & Subwoofers
+      const spkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.6, roughness: 0.4 });
+      [-10.8, 10.8].forEach(x => {
+        const sub = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.4, 1.4), spkMat);
+        sub.position.set(x, 2.2, -11.5);
+        const array = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 0.9), spkMat);
+        array.position.set(x, 6.2, -12.0);
+        this.scene.add(sub, array);
       });
 
       // Moving Spotlights & Lasers
@@ -579,11 +585,13 @@
         } else {
           const rowDef = this.config.rows.find(r => r.row === seat.row);
           const half = (rowDef ? rowDef.seats : 16) / 2;
-          z = -6.0 + seat.rowIndex * 2.05;
-          y = seat.rowIndex * 0.34 + 0.22;
           const colIdx = seat.number <= half ? seat.number - (half + 1) : seat.number - half;
           const aisle = seat.number <= half ? -0.95 : 0.95;
           x = colIdx * 1.18 + aisle;
+          const arcZ = (colIdx * colIdx) * 0.014;
+          z = -6.0 + seat.rowIndex * 2.05 + arcZ;
+          y = seat.rowIndex * 0.34 + 0.22;
+          rotY = -colIdx * 0.032;
         }
 
         const layout = { seat, x, y, z, rotY, idx };
@@ -694,7 +702,7 @@
       }
       this.tourActive = true;
       if ($('#sb-tour-btn')) $('#sb-tour-btn').textContent = '■ Stop Tour';
-      const steps = ['entrance', 'lobby', 'ground', 'stage', 'balcony', 'vip', 'backstage', 'overview'];
+      const steps = ['entrance', 'lobby', 'ground', 'stage', 'balcony', 'vip', 'controlroom', 'backstage', 'overview'];
       let i = 0;
       const runStep = () => {
         if (!this.tourActive) return;
@@ -792,8 +800,18 @@
         } else {
           this.hoveredIdx = -1;
           canvas.style.cursor = 'grab';
-          if (tooltip) tooltip.classList.remove('visible');
           if (prevHover >= 0) this.updateSeatVisual(this.seatLayouts[prevHover].seat.seatId);
+          const objHits = this.raycaster.intersectObjects(this.scene.children, true);
+          const insp = objHits.find(h => h.object && h.object.userData && h.object.userData.inspectInfo);
+          if (insp && tooltip) {
+            const info = insp.object.userData.inspectInfo;
+            tooltip.innerHTML = `<strong>${info.title}</strong><br/>${info.detail}`;
+            tooltip.style.left = `${e.clientX + 14}px`;
+            tooltip.style.top = `${e.clientY - 12}px`;
+            tooltip.classList.add('visible');
+          } else if (tooltip) {
+            tooltip.classList.remove('visible');
+          }
         }
       });
 
