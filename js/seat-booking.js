@@ -40,21 +40,50 @@
     convention:   { name: 'Convention Mega Hall',  bg: 0x030612, fog: 0x030612, spot1: 0x6366f1, spot2: 0x06b6d4, trim: 0x818cf8, screenA: '#0f172a', screenB: '#312e81', screenC: '#083344', curtains: false, curtainColor: 0x1e293b }
   };
 
-  function makeSignTexture(text, bgHex = '#0f172a', fgHex = '#67e8f9') {
+  function makeSignTexture(text, bgHex = '#0f172a', fgHex = '#67e8f9', subText = '') {
     try {
       const c = document.createElement('canvas');
-      c.width = 512; c.height = 128;
+      c.width = 768; c.height = 160;
       const ctx = c.getContext('2d');
       if (!ctx) return null;
-      ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 512, 128);
-      ctx.strokeStyle = fgHex; ctx.lineWidth = 6; ctx.strokeRect(4, 4, 504, 120);
-      ctx.fillStyle = fgHex; ctx.font = 'bold 38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(text, 256, 66);
+      ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 768, 160);
+      ctx.strokeStyle = fgHex; ctx.lineWidth = 5; ctx.strokeRect(6, 6, 756, 148);
+      ctx.fillStyle = fgHex;
+      const fontSize = text.length > 32 ? 26 : (text.length > 22 ? 32 : 38);
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, 384, subText ? 58 : 80);
+      if (subText) {
+        ctx.fillStyle = '#e2e8f0';
+        const subSize = subText.length > 30 ? 22 : 26;
+        ctx.font = `600 ${subSize}px sans-serif`;
+        ctx.fillText(subText, 384, 114);
+      }
       return new THREE.CanvasTexture(c);
     } catch (e) {
       console.warn('[SeatBooking3D] Sign texture fallback used:', e);
       return null;
     }
+  }
+
+  function make3DArchSign(text, width, height, bgHex = '#090418', fgHex = '#67e8f9', subText = '') {
+    const g = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+    const tex = makeSignTexture(text, bgHex, fgHex, subText);
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color(fgHex),
+      emissiveIntensity: 0.22,
+      roughness: 0.3
+    });
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.14), frameMat);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, height - 0.08), faceMat);
+    front.position.z = 0.075;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, height - 0.08), faceMat);
+    back.position.z = -0.075;
+    back.rotation.y = Math.PI;
+    g.add(backing, front, back);
+    return g;
   }
 
   class CompleteVirtualTheatre {
@@ -293,39 +322,68 @@
       });
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(22, 1.1, 5.5), colMat);
       canopy.position.set(0, 9.6, 39.5);
-      const marquee = new THREE.Mesh(
-        new THREE.PlaneGeometry(14, 1.6),
-        new THREE.MeshBasicMaterial({ map: makeSignTexture(`ARAM EVENTS · ${this.config.event.name.toUpperCase().slice(0, 18)}`, '#13092b', '#67e8f9') })
-      );
-      marquee.position.set(0, 9.6, 42.3);
-      this.scene.add(canopy, marquee);
+      const marquee = make3DArchSign('ARAM EVENTS', 9.6, 1.05, '#13092b', '#f59e0b', this.style.name.toUpperCase());
+      marquee.position.set(0, 9.6, 42.32);
 
-      // Rear Grand Lobby Facilities (z = 26 .. 38)
+      // Inner Grand Entrance plaque mounted above portico entrance
+      const grandEntPlaque = make3DArchSign('GRAND ENTRANCE', 4.0, 0.58, '#090418', '#67e8f9');
+      grandEntPlaque.position.set(0, 4.8, 39.2);
+      grandEntPlaque.rotation.y = Math.PI;
+      this.scene.add(canopy, marquee, grandEntPlaque);
+
+      // Rear Grand Lobby Facilities (z = 26 .. 38) — small illuminated 3D nameboards above each counter/entrance
       const deskMat = new THREE.MeshStandardMaterial({ color: 0x1e1b4b, roughness: 0.35, metalness: 0.5 });
       const glowMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 0.5 });
 
-      const addFacility = (x, z, w, d, label, color) => {
+      const addFacilityAbove = (x, z, w, d, label, color) => {
         const desk = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, d), deskMat);
         desk.position.set(x, 0.6, z);
         const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.12, d + 0.05), glowMat);
         strip.position.set(x, 1.22, z);
-        const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.75), new THREE.MeshBasicMaterial({ map: makeSignTexture(label, '#090418', color) }));
-        sign.position.set(x, 3.3, z);
-        this.scene.add(desk, strip, sign);
+        const plaque = make3DArchSign(label, Math.min(w - 0.1, 3.2), 0.56, '#090418', color);
+        plaque.position.set(x, 2.75, z);
+        this.scene.add(desk, strip, plaque);
       };
 
-      addFacility(0, 31.5, 5.0, 1.4, 'RECEPTION & TICKETS', '#67e8f9');
-      addFacility(-9.5, 30.0, 4.4, 1.4, 'REFRESHMENTS & CAFE', '#fbbf24');
-      addFacility(9.5, 30.0, 4.4, 1.4, 'VIP & WAITING LOUNGE', '#e879f9');
-      addFacility(-14.5, 25.5, 2.8, 1.0, 'RESTROOMS', '#94a3b8');
-      addFacility(14.5, 25.5, 2.8, 1.0, 'EMERGENCY EXIT', '#ef4444');
+      addFacilityAbove(0, 31.5, 4.6, 1.4, 'RECEPTION & TICKETS', '#67e8f9');
+      addFacilityAbove(-4.8, 31.5, 2.8, 1.2, 'INFORMATION DESK', '#a78bfa');
+      addFacilityAbove(-9.5, 30.0, 4.2, 1.4, 'REFRESHMENTS & CAFE', '#fbbf24');
+      addFacilityAbove(9.5, 30.0, 4.2, 1.4, 'VIP & WAITING LOUNGE', '#e879f9');
+      addFacilityAbove(-14.5, 25.5, 2.8, 1.1, 'RESTROOMS', '#94a3b8');
+      addFacilityAbove(14.5, 25.5, 2.8, 1.1, 'EMERGENCY EXIT', '#ef4444');
+      addFacilityAbove(-14.5, 31.5, 2.8, 1.1, 'FIRST AID CENTRE', '#34d399');
 
-      // Digital Ticket Checking Scanners
+      // VIP Entrance portal sign (right concourse)
+      const vipEntPlaque = make3DArchSign('VIP ENTRANCE', 2.8, 0.52, '#1e0547', '#e879f9');
+      vipEntPlaque.position.set(11.2, 3.1, 26.5);
+      this.scene.add(vipEntPlaque);
+
+      const staffDoor = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.6, 1.6), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5 }));
+      staffDoor.position.set(18.02, 1.3, -14.0);
+      const staffPlaque = make3DArchSign('STAFF ACCESS', 2.4, 0.52, '#0f172a', '#f59e0b');
+      staffPlaque.position.set(17.92, 3.05, -14.0);
+      staffPlaque.rotation.y = -Math.PI / 2;
+      this.scene.add(staffDoor, staffPlaque);
+
+      // Digital Ticket Checking Scanners + Main Entrance & Main Auditorium Portal Header
       [-2.2, 0, 2.2].forEach(x => {
         const gate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.35, 1.1), glowMat);
         gate.position.set(x, 0.68, 26.5);
         this.scene.add(gate);
       });
+      [-3.4, 3.4].forEach(px => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.4, 0.22), colMat);
+        post.position.set(px, 1.7, 26.5);
+        this.scene.add(post);
+      });
+      const audLintel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.35, 0.3), colMat);
+      audLintel.position.set(0, 3.45, 26.5);
+      const audPlaque = make3DArchSign('MAIN AUDITORIUM', 3.4, 0.52, '#090418', '#67e8f9');
+      audPlaque.position.set(0, 3.45, 26.74);
+      const mainEntPlaque = make3DArchSign('MAIN ENTRANCE', 3.0, 0.48, '#090418', '#e2e8f0');
+      mainEntPlaque.position.set(0, 3.45, 26.26);
+      mainEntPlaque.rotation.y = Math.PI;
+      this.scene.add(audLintel, audPlaque, mainEntPlaque);
     }
 
     buildAuditoriumAndBalconies() {
@@ -383,18 +441,49 @@
       const deckMat = new THREE.MeshStandardMaterial({ color: 0x160b30, roughness: 0.45, metalness: 0.4 });
       const railMat = new THREE.MeshStandardMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.85 });
 
+      // Lower Balcony (Level 01) — small illuminated nameboards above each section
       const b1 = new THREE.Mesh(new THREE.BoxGeometry(27, 0.6, 6.0), deckMat); b1.position.set(0, 5.4, 17.5);
       const r1 = new THREE.Mesh(new THREE.BoxGeometry(27, 0.8, 0.12), railMat); r1.position.set(0, 6.1, 14.55);
+      [
+        [-10.8, 'LEFT BALCONY', '#f59e0b'],
+        [-5.4,  'LOWER BALCONY ENTRANCE', '#fbbf24'],
+        [0,     'CENTRAL BALCONY', '#fbbf24'],
+        [5.4,   'MIDDLE BALCONY ENTRANCE', '#f59e0b'],
+        [10.8,  'RIGHT BALCONY', '#f59e0b']
+      ].forEach(([bx, label, col]) => {
+        const p = make3DArchSign(label, 3.1, 0.45, '#13092b', col);
+        p.position.set(bx, 6.85, 14.42); p.rotation.y = Math.PI;
+        this.scene.add(p);
+      });
+      const royalBalc = make3DArchSign('ROYAL BALCONY ENTRANCE', 3.4, 0.48, '#13092b', '#fbbf24');
+      royalBalc.position.set(0, 5.4, 14.38); royalBalc.rotation.y = Math.PI;
+
+      // Upper Balcony (Level 02) — small illuminated nameboards above each gallery
       const b2 = new THREE.Mesh(new THREE.BoxGeometry(27, 0.6, 6.0), deckMat); b2.position.set(0, 8.6, 22.8);
       const r2 = new THREE.Mesh(new THREE.BoxGeometry(27, 0.8, 0.12), railMat); r2.position.set(0, 9.3, 19.85);
-      this.scene.add(b1, r1, b2, r2);
+      [
+        [-10.2, 'PREMIUM GALLERY', '#eab308'],
+        [-3.5,  'UPPER BALCONY ENTRANCE', '#67e8f9'],
+        [3.5,   'GOLD GALLERY', '#f59e0b'],
+        [10.2,  'STANDARD GALLERY', '#10b981']
+      ].forEach(([bx, label, col]) => {
+        const p = make3DArchSign(label, 3.2, 0.45, '#090418', col);
+        p.position.set(bx, 10.05, 19.72); p.rotation.y = Math.PI;
+        this.scene.add(p);
+      });
+      this.scene.add(b1, r1, royalBalc, b2, r2);
 
+      // Left & Right Elevated VIP Private Boxes — VIP BALCONY ENTRANCE above each
       [-14.6, 14.6].forEach(x => {
+        const isRight = x > 0;
         const boxDeck = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.55, 11.5), deckMat);
         boxDeck.position.set(x, 4.4, -1.5);
         const boxRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.75, 11.5), railMat);
-        boxRail.position.set(x > 0 ? x - 2.1 : x + 2.1, 5.05, -1.5);
-        this.scene.add(boxDeck, boxRail);
+        boxRail.position.set(isRight ? x - 2.1 : x + 2.1, 5.05, -1.5);
+        const vipBoxSign = make3DArchSign('VIP BALCONY ENTRANCE', 3.2, 0.48, '#1e0547', '#a855f7');
+        vipBoxSign.position.set(isRight ? x - 2.25 : x + 2.25, 5.85, -1.5);
+        vipBoxSign.rotation.y = isRight ? -Math.PI / 2 : Math.PI / 2;
+        this.scene.add(boxDeck, boxRail, vipBoxSign);
       });
     }
 
@@ -432,7 +521,11 @@
         });
       }
 
-      // Curved / Central LED Screen + Side LED Screens
+      // Curved / Central LED Screen + Main Performance Stage Plaque + Side LED Screens
+      const stagePlaque = make3DArchSign('MAIN PERFORMANCE STAGE', 4.6, 0.58, '#13092b', '#e879f9');
+      stagePlaque.position.set(0, 11.2, -18.28);
+      this.scene.add(stagePlaque);
+
       const sc = document.createElement('canvas');
       sc.width = 1024; sc.height = 512;
       const ctx = sc.getContext('2d');
@@ -440,9 +533,10 @@
       grad.addColorStop(0, th.screenA); grad.addColorStop(0.5, th.screenB); grad.addColorStop(1, th.screenC);
       ctx.fillStyle = grad; ctx.fillRect(0, 0, 1024, 512);
       ctx.fillStyle = '#67e8f9'; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(String(this.config.event.category || 'ARAM EVENTS').toUpperCase(), 512, 155);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 52px sans-serif';
-      const headline = (this.tc.customHeadline || this.config.event.name || '').toUpperCase().slice(0, 28);
+      ctx.fillText(String(this.config.event.category || 'LIVE EVENT').toUpperCase(), 512, 155);
+      const headline = (this.tc.customHeadline || this.config.event.name || '').toUpperCase();
+      const headFont = headline.length > 26 ? 38 : (headline.length > 18 ? 46 : 54);
+      ctx.fillStyle = '#ffffff'; ctx.font = `bold ${headFont}px sans-serif`;
       ctx.fillText(headline, 512, 238);
       ctx.fillStyle = '#e2e8f0'; ctx.font = '500 24px sans-serif';
       const sub = (this.tc.customTagline || this.config.event.tagline || this.config.event.venue || '').slice(0, 50);

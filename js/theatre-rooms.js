@@ -11,28 +11,49 @@ window.AramTheatreRooms = (function () {
   function makeCanvasSign(text, subText, bgHex = '#090418', fgHex = '#67e8f9') {
     try {
       const c = document.createElement('canvas');
-      c.width = 512; c.height = 160;
+      c.width = 640; c.height = 144;
       const ctx = c.getContext('2d');
       if (!ctx) return null;
       ctx.fillStyle = bgHex;
-      ctx.fillRect(0, 0, 512, 160);
+      ctx.fillRect(0, 0, 640, 144);
       ctx.strokeStyle = fgHex;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(4, 4, 504, 152);
+      ctx.lineWidth = 4;
+      ctx.strokeRect(6, 6, 628, 132);
       ctx.fillStyle = fgHex;
-      ctx.font = 'bold 34px sans-serif';
+      const fontSize = text.length > 26 ? 24 : (text.length > 18 ? 28 : 34);
+      ctx.font = `bold ${fontSize}px sans-serif`;
       ctx.textAlign = 'center';
-      ctx.fillText(text, 256, subText ? 66 : 86);
+      ctx.fillText(text, 320, subText ? 58 : 80);
       if (subText) {
         ctx.fillStyle = '#e2e8f0';
-        ctx.font = '500 22px sans-serif';
-        ctx.fillText(subText, 256, 114);
+        ctx.font = '500 20px sans-serif';
+        ctx.fillText(subText, 320, 106);
       }
       return new THREE.CanvasTexture(c);
     } catch (e) {
       console.warn('[TheatreRooms] Sign texture fallback used:', e);
       return null;
     }
+  }
+
+  function make3DPlaque(text, subText, width, height, bgHex = '#090418', fgHex = '#67e8f9') {
+    const g = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+    const faceTex = makeCanvasSign(text, subText, bgHex, fgHex);
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: faceTex,
+      emissive: new THREE.Color(fgHex),
+      emissiveIntensity: 0.22,
+      roughness: 0.3
+    });
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.14), frameMat);
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, height - 0.08), faceMat);
+    front.position.z = 0.075;
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(width - 0.1, height - 0.08), faceMat);
+    back.position.z = -0.075;
+    back.rotation.y = Math.PI;
+    g.add(backing, front, back);
+    return g;
   }
 
   function tagInspectable(obj, title, detail) {
@@ -159,12 +180,35 @@ window.AramTheatreRooms = (function () {
     tagInspectable(lightDesk, 'Lighting Control Workstation', 'DMX spotlight & laser cue programming console');
     group.add(lightDesk, buildOperatorChair(2.6, y0 + 0.14, zCenter - 0.5, 0));
 
+    // Control Room Entrance Sign mounted on front fascia above glass partition
+    const ctrlSign = make3DPlaque('TECHNICAL CONTROL ROOM', null, 4.4, 0.65, '#020617', '#22d3ee');
+    ctrlSign.position.set(0, y0 + 3.05, zCenter - 3.05);
+    ctrlSign.rotation.y = Math.PI;
+    group.add(ctrlSign);
+
+    // Sound, Lighting, LED, Production & Server Equipment Room Plaques (mounted on rear wall)
+    const soundSign = make3DPlaque('SOUND ENGINEERING ROOM', null, 3.0, 0.48, '#020617', '#10b981');
+    soundSign.position.set(-4.6, y0 + 2.85, zCenter + 2.84); soundSign.rotation.y = Math.PI;
+
+    const ledSign = make3DPlaque('LED CONTROL ROOM', null, 2.8, 0.48, '#020617', '#e879f9');
+    ledSign.position.set(-1.5, y0 + 2.85, zCenter + 2.84); ledSign.rotation.y = Math.PI;
+
+    const prodSign = make3DPlaque('PRODUCTION CONTROL', null, 2.8, 0.48, '#020617', '#fbbf24');
+    prodSign.position.set(1.5, y0 + 2.85, zCenter + 2.84); prodSign.rotation.y = Math.PI;
+
+    const lightSign = make3DPlaque('LIGHTING CONTROL ROOM', null, 3.0, 0.48, '#020617', '#38bdf8');
+    lightSign.position.set(4.6, y0 + 2.85, zCenter + 2.84); lightSign.rotation.y = Math.PI;
+
+    const srvSign = make3DPlaque('SERVER & EQUIPMENT ROOM', null, 3.0, 0.48, '#020617', '#34d399');
+    srvSign.position.set(5.1, y0 + 2.75, zCenter + 1.85); srvSign.rotation.y = Math.PI;
+    group.add(soundSign, ledSign, prodSign, lightSign, srvSign);
+
     // --- REAR WALL MONITORING SCREENS & SERVER CABINETS ---
     const wallScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.8, 1.6),
-      new THREE.MeshStandardMaterial({ map: makeCanvasSign('LIVE SHOW TELEMETRY', 'AUDIO · DMX · SECURITY', '#020617', '#a855f7'), emissive: 0x7c3aed, emissiveIntensity: 0.3 })
+      new THREE.PlaneGeometry(3.8, 1.3),
+      new THREE.MeshStandardMaterial({ map: makeCanvasSign('LIVE SHOW TELEMETRY', eventName.toUpperCase().slice(0, 26), '#020617', '#a855f7'), emissive: 0x7c3aed, emissiveIntensity: 0.28 })
     );
-    wallScreen.position.set(0, y0 + 2.1, zCenter + 2.85);
+    wallScreen.position.set(0, y0 + 1.85, zCenter + 2.86);
     wallScreen.rotation.y = Math.PI;
     group.add(wallScreen);
 
@@ -224,12 +268,24 @@ window.AramTheatreRooms = (function () {
       g.add(fcase);
     });
 
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 1.0),
-      new THREE.MeshBasicMaterial({ map: makeCanvasSign('BACKSTAGE & ARTIST GREEN ROOM', 'AUTHORIZED CREW ONLY', '#0f172a', '#e879f9') })
-    );
-    sign.position.set(0, 3.8, -23.5);
-    g.add(sign);
+    // Structural Backstage Portal Header (supported by side columns, never floating)
+    const colMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 });
+    [-3.2, 3.2].forEach(px => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.35, 3.8, 0.35), colMat);
+      post.position.set(px, 1.9, -23.5);
+      g.add(post);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.4, 0.4), colMat);
+    lintel.position.set(0, 3.7, -23.5);
+    g.add(lintel);
+
+    const sign = make3DPlaque('ARTIST BACKSTAGE', null, 4.2, 0.65, '#0f172a', '#e879f9');
+    sign.position.set(0, 3.7, -23.22);
+    const greenSign = make3DPlaque('GREEN ROOM', null, 2.8, 0.52, '#0f172a', '#c084fc');
+    greenSign.position.set(-6.5, 2.95, -31.82);
+    const dressSign = make3DPlaque('DRESSING ROOM', null, 2.8, 0.52, '#0f172a', '#f472b6');
+    dressSign.position.set(6.5, 2.95, -31.82);
+    g.add(sign, greenSign, dressSign);
 
     scene.add(g);
   }
@@ -270,14 +326,12 @@ window.AramTheatreRooms = (function () {
       g.add(ped, vitrine, art);
     });
 
-    // Security Room (x = +12.5, z = 36.5)
+    // Security Room desk + illuminated plaque above (x = +12.5, z = 36.8)
     const secDesk = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.1, 1.2), darkMetal);
     secDesk.position.set(12.5, 0.55, 36.8);
-    const secSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.8, 0.7),
-      new THREE.MeshBasicMaterial({ map: makeCanvasSign('SECURITY ROOM', 'CCTV & ACCESS', '#020617', '#38bdf8') })
-    );
-    secSign.position.set(12.5, 2.7, 36.8);
+    const secSign = make3DPlaque('SECURITY ROOM', null, 2.6, 0.52, '#020617', '#38bdf8');
+    secSign.position.set(12.5, 2.85, 36.8);
+    secSign.rotation.y = Math.PI;
     tagInspectable(secDesk, 'Security & Access Control', 'Venue CCTV monitoring and emergency coordination desk');
     g.add(secDesk, secSign);
 
